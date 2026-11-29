@@ -1,0 +1,145 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { WearListItem, WearAlert, WearText } from "@hanhanawa/wear-m3e-vue";
+import { sysStore } from "../../../lib/stores/sysStore";
+import { moduleStore } from "../../../lib/stores/moduleStore";
+import { uiStore } from "../../../lib/stores/uiStore";
+import {
+  activeMountState,
+  uniqueActiveMounts,
+  groupActiveMounts,
+  collectStatusErrors,
+  statusErrorDetails,
+  statusErrorRows,
+} from "../../../lib/statusMounts";
+import ManagerRow from "../components/ManagerRow.vue";
+import ManagerIcon from "../components/ManagerIcon.vue";
+import WearPage from "../components/WearPage.vue";
+import { useWearNavigation, type WearScreen } from "../navigation";
+
+defineProps<{ screen: Extract<WearScreen, { route: "status" }> }>();
+const { t } = useI18n();
+const navigation = useWearNavigation();
+const busy = ref(false);
+const rows = computed(
+  () =>
+    [
+      {
+        icon: "storage",
+        label: t("status.mountSource"),
+        value: sysStore.installState?.mount_source || "-",
+      },
+      {
+        icon: "watch",
+        label: t("status.modelLabel"),
+        value: sysStore.device.model || "-",
+      },
+      {
+        icon: "android",
+        label: t("status.androidLabel"),
+        value: sysStore.device.android || "-",
+      },
+      {
+        icon: "memory",
+        label: t("status.kernelLabel"),
+        value: sysStore.systemInfo.kernel || "-",
+      },
+      {
+        icon: "security",
+        label: t("status.selinuxLabel"),
+        value: sysStore.systemInfo.selinux || "-",
+      },
+    ] as const,
+);
+const mounts = computed(() => uniqueActiveMounts(sysStore.state?.active_mounts ?? []));
+const mountState = computed(() => activeMountState(sysStore.state, mounts.value));
+const groups = computed(() => groupActiveMounts(mounts.value));
+const errors = computed(() =>
+  collectStatusErrors(sysStore.state, {
+    loadError: sysStore.loadError,
+    moduleScanError: moduleStore.loadError,
+  }),
+);
+const details = computed(() =>
+  statusErrorRows(statusErrorDetails(sysStore.state, sysStore.vfsSupported), {
+    stage: t("status.detailStage"),
+    rollback: t("status.detailRollback"),
+    version: t("status.detailVersion"),
+  }),
+);
+async function clearGuards() {
+  busy.value = true;
+  try {
+    const count = await sysStore.clearBootGuards();
+    uiStore.showToast(t("status.guardCleared", { count }));
+  } catch {
+    uiStore.showToast(t("status.guardClearFailed"));
+  } finally {
+    busy.value = false;
+  }
+}
+function confirmGuards() {
+  navigation.open({
+    route: "confirm",
+    title: t("status.guardDialogTitle"),
+    body: t("status.guardDialogBody"),
+    confirmLabel: t("status.guardAction"),
+    confirm: clearGuards,
+  });
+}
+</script>
+
+<template>
+  <WearPage :title="screen.title" back>
+    <template v-if="screen.section === 'system'">
+      <WearListItem v-for="row in rows" :key="row.label" effect="surface"
+        ><ManagerRow :icon="row.icon" :label="row.label" :detail="row.value"
+      /></WearListItem>
+    </template>
+    <template v-if="screen.section === 'mounts'">
+      <WearListItem v-if="mountState !== 'active'"
+        ><WearText>{{
+          t(mountState === "not-ready" ? "status.notReady" : "status.noActiveMounts")
+        }}</WearText></WearListItem
+      >
+      <WearListItem v-for="group in groups" :key="group.root" effect="surface"
+        ><ManagerRow
+          icon="folder"
+          :label="group.root"
+          :detail="t('status.mountTargetCount', { count: group.count })"
+      /></WearListItem>
+      <WearListItem v-for="mount in mounts" :key="mount"
+        ><code class="hm-wear-path">{{ mount }}</code></WearListItem
+      >
+    </template>
+    <template v-if="screen.section === 'errors'">
+      <WearListItem v-if="!errors.length"
+        ><WearText>{{ t("status.working") }}</WearText></WearListItem
+      >
+      <WearListItem v-for="error in errors" :key="error.code" effect="surface">
+        <WearAlert tone="error"
+          ><template #icon><ManagerIcon name="error" /></template>{{ t(error.code)
+          }}<span v-if="error.detail" class="hm-wear-line hm-wear-pre">{{
+            error.detail
+          }}</span
+          ><span v-for="item in error.items" :key="item" class="hm-wear-line">{{
+            item
+          }}</span></WearAlert
+        >
+      </WearListItem>
+      <WearListItem v-for="row in details" :key="row.label" effect="surface"
+        ><ManagerRow icon="info" :label="row.label" :detail="row.value"
+      /></WearListItem>
+      <WearListItem v-if="sysStore.clearableBootGuards.length" effect="surface"
+        ><ManagerRow
+          icon="security"
+          actionable
+          :label="t('status.guardAction')"
+          :disabled="busy"
+          @click="confirmGuards"
+      /></WearListItem>
+    </template>
+  </WearPage>
+</template>

@@ -1,152 +1,169 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
-import "../md3/material";
-import "../md3/theme.css";
-import "./wear.css";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, type Component } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { sysStore } from "../../lib/stores/sysStore";
-import { moduleStore } from "../../lib/stores/moduleStore";
+import {
+  WearMaterialTheme,
+  WearScaffold,
+  WearTimeText,
+  WearPager,
+  WearNavigation,
+  WearAlertDialog,
+  wearColorRoles,
+  type WearColorSchemeInput,
+} from "@hanhanawa/wear-m3e-vue";
+import "@hanhanawa/wear-m3e-vue/style.css";
+import "./wear.css";
 import { uiStore } from "../../lib/stores/uiStore";
-import { backendDisplayKeys, collectStatusErrors } from "../../lib/statusMounts";
-import { ICONS } from "../md3/icons";
+import { provideWearNavigation, type WearScreen } from "./navigation";
+import { useWearHost } from "./host";
+import StatusPage from "./pages/StatusPage.vue";
+import ConfigPage from "./pages/ConfigPage.vue";
+import ModulesPage from "./pages/ModulesPage.vue";
+import InfoPage from "./pages/InfoPage.vue";
+import DetailScreen from "./pages/DetailScreen.vue";
+import ManagerIcon from "./components/ManagerIcon.vue";
 
-const props = defineProps<{
-  pages: { component: Component; props?: { wear: boolean } }[];
-  titles: string[];
-}>();
-const { t } = useI18n();
-const activePage = ref<number | null>(null);
-const visitedPages = ref(new Set<number>());
-const scroller = ref<HTMLElement | null>(null);
-const title = ref<HTMLElement | null>(null);
-let menuScrollTop = 0;
-let menuTriggerId = "";
-const previewToast = ref("");
-let previewToastTimer = 0;
-const icons = [ICONS.storage, ICONS.settings, ICONS.modules, ICONS.info];
-const backend = computed(() =>
-  backendDisplayKeys(sysStore.state, sysStore.vfsSupported)
-    .map((key) => t(key))
-    .join(" · "),
+const { t, locale } = useI18n();
+const navigation = provideWearNavigation(t("common.appName"));
+const pageEntries = computed(() =>
+  navigation.entries.value.filter((entry) => entry.route !== "confirm"),
 );
-const mounted = computed(
-  () => moduleStore.modules.filter((module) => module.is_mounted).length,
-);
-const showMountedCount = computed(() => !moduleStore.loading && moduleStore.hasLoaded);
-const hasErrors = computed(
-  () =>
-    collectStatusErrors(sysStore.state, {
-      loadError: sysStore.loadError,
-      moduleScanError: moduleStore.loadError,
-    }).length > 0,
-);
-
-async function openPage(page: number, event: MouseEvent): Promise<void> {
-  menuScrollTop = scroller.value?.scrollTop ?? 0;
-  menuTriggerId = (event.currentTarget as HTMLElement).id;
-  visitedPages.value.add(page);
-  activePage.value = page;
-  await nextTick();
-  scroller.value?.scrollTo(0, 0);
-  title.value?.focus({ preventScroll: true });
+const confirmation = computed(() => {
+  const screen = navigation.screens.get(navigation.entries.value.at(-1)!.id)!;
+  return screen.route === "confirm" ? screen : undefined;
+});
+const dialogContent = shallowRef<Extract<WearScreen, { route: "confirm" }>>();
+watch(confirmation, (screen) => {
+  if (screen) dialogContent.value = screen;
+});
+function confirm() {
+  if (!confirmation.value || navigation.pending.value) return;
+  navigation.back();
+  confirmation.value.confirm();
 }
+const host = useWearHost();
+const backStyle = computed(() => ({
+  "--hm-back-progress": host.backProgress.value ?? 0,
+  "--hm-back-direction": host.backDirection.value,
+}));
+const page = ref(0);
+const pages = computed(() =>
+  ["status", "config", "modules", "info"].map((id) => ({ id, label: t(`tabs.${id}`) })),
+);
+const labels = computed(() => ({
+  previous: t("wear.previous"),
+  next: t("wear.next"),
+  position: (index: number, count: number, label: string) =>
+    t("wear.pagePosition", { index, count, label }),
+}));
+const direction = computed(() =>
+  /^(ar|fa|he|ur)(-|$)/.test(locale.value) ? "rtl" : "ltr",
+);
+const colors = ref<WearColorSchemeInput>({});
+const toast = ref("");
+let toastTimer = 0;
+const colorLink = document.querySelector('link[data-manager-colors="true"]');
 
-async function returnToMenu(): Promise<void> {
-  activePage.value = null;
-  await nextTick();
-  scroller.value?.scrollTo(0, menuScrollTop);
-  // The menu is remounted when returning from a detail screen.
-  const trigger = document.getElementById(menuTriggerId);
-  (trigger ?? title.value)?.focus({ preventScroll: true });
-  menuTriggerId = "";
+function readColors() {
+  const style = getComputedStyle(document.documentElement);
+  colors.value = Object.fromEntries(
+    wearColorRoles
+      .map((role) => [
+        role,
+        style.getPropertyValue(`--wear-manager-${role}`).trim() ||
+          style.getPropertyValue(`--${role}`).trim(),
+      ])
+      .filter(([, value]) => value),
+  );
 }
 
 onMounted(() => {
-  document.documentElement.classList.add("md3-active");
-  if (import.meta.env.DEV) {
-    uiStore.setToastHandler((message) => {
-      previewToast.value = message;
-      window.clearTimeout(previewToastTimer);
-      previewToastTimer = window.setTimeout(() => (previewToast.value = ""), 2600);
-    });
-  }
-  void sysStore.ensureStatusLoaded();
-  void moduleStore.ensureModulesLoaded();
+  document.documentElement.classList.add("wear-active");
+  readColors();
+  colorLink?.addEventListener("load", readColors);
+  if (!import.meta.env.DEV) return;
+  uiStore.setToastHandler((message) => {
+    toast.value = message;
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => (toast.value = ""), 2600);
+  });
 });
 
 onBeforeUnmount(() => {
-  document.documentElement.classList.remove("md3-active");
-  if (import.meta.env.DEV) {
-    window.clearTimeout(previewToastTimer);
-    uiStore.setToastHandler();
-  }
+  document.documentElement.classList.remove("wear-active");
+  colorLink?.removeEventListener("load", readColors);
+  if (!import.meta.env.DEV) return;
+  window.clearTimeout(toastTimer);
+  uiStore.setToastHandler();
 });
 </script>
 
 <template>
-  <div class="wear-root">
-    <main ref="scroller" class="page-scroller wear-scroll">
-      <header class="wear-header" :class="{ 'wear-detail-header': activePage !== null }">
-        <button
-          v-if="activePage !== null"
-          type="button"
-          class="wear-home"
-          :aria-label="t('common.appName')"
-          @click="returnToMenu"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.42-1.41L7.83 13H20v-2z" />
-          </svg>
-        </button>
-        <h1 ref="title" class="wear-title" tabindex="-1">
-          {{ activePage === null ? t("common.appName") : props.titles[activePage] }}
-        </h1>
-      </header>
-      <template v-if="activePage === null">
-        <div v-if="backend || showMountedCount" class="wear-summary">
-          <strong v-if="backend">{{ backend }}</strong>
-          <span v-if="showMountedCount">{{
-            t("status.moduleCount", { count: mounted })
-          }}</span>
-        </div>
-        <nav class="wear-menu" :aria-label="t('common.appName')">
-          <button
-            v-for="(label, index) in props.titles"
-            :key="index"
-            type="button"
-            class="wear-button"
-            :id="`wear-destination-${index}`"
-            @click="openPage(index, $event)"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[index]" /></svg>
-            <span class="wear-destination-label">
-              {{ label }}
-              <small v-if="index === 0 && hasErrors">{{
-                t("common.statusErrors")
-              }}</small>
-            </span>
-            <svg class="wear-chevron" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 18l6-6-6-6-1.41 1.41L12.17 12l-4.58 4.59L9 18z" />
-            </svg>
-          </button>
-        </nav>
-      </template>
-      <div
-        v-for="(page, index) in props.pages"
-        v-show="index === activePage"
-        :key="index"
-        class="wear-page"
+  <WearMaterialTheme
+    :colors="colors"
+    font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+  >
+    <WearScaffold
+      class="hm-manager-app"
+      :host-scale="host.state.value.scale"
+      :round="host.state.value.round"
+      :dir="direction"
+    >
+      <template #time
+        ><WearTimeText
+          :locale="locale"
+          :hour-cycle="host.state.value.hourCycle"
+          :arc="host.state.value.round"
+          scroll-away
+      /></template>
+      <WearNavigation
+        :data-native-backing="!confirmation && host.backProgress.value !== null"
+        :data-native-back-completed="host.backCompleted.value"
+        :style="backStyle"
+        :model-value="pageEntries"
+        :back-label="t('wear.back')"
+        :swipe-enabled="!host.nativeBack"
+        :show-back-button="false"
+        @update:model-value="navigation.back"
       >
-        <component
-          :is="page.component"
-          v-if="visitedPages.has(index)"
-          v-bind="page.props"
-        />
-      </div>
-    </main>
-    <div v-if="previewToast" class="md3-toast wear-preview-toast" role="status">
-      {{ previewToast }}
-    </div>
-  </div>
+        <template #main>
+          <WearPager
+            v-model="page"
+            :pages="pages"
+            :labels="labels"
+            :label="t('common.appName')"
+            :dir="direction"
+          >
+            <template #status><StatusPage /></template>
+            <template #config><ConfigPage /></template>
+            <template #modules><ModulesPage /></template>
+            <template #info><InfoPage /></template>
+          </WearPager>
+        </template>
+        <template #default="{ entry }"
+          ><DetailScreen :screen="navigation.screens.get(entry.id)!"
+        /></template>
+      </WearNavigation>
+      <WearAlertDialog
+        class="hm-confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        :data-native-backing="host.backProgress.value !== null"
+        :data-native-back-completed="host.backCompleted.value"
+        :style="backStyle"
+        :model-value="!!confirmation"
+        :title="dialogContent?.title"
+        :confirm-label="dialogContent?.confirmLabel"
+        :cancel-label="t('common.cancel')"
+        :confirm-disabled="navigation.pending.value"
+        @confirm="confirm"
+        @cancel="navigation.back"
+      >
+        <template #icon><ManagerIcon name="warning" /></template>
+        {{ dialogContent?.body }}
+      </WearAlertDialog>
+      <div v-if="toast" class="hm-wear-toast" role="status">{{ toast }}</div>
+    </WearScaffold>
+  </WearMaterialTheme>
 </template>

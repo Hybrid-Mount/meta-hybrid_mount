@@ -1,0 +1,955 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+process.env.WEBUI_FLAVOR = "wear";
+const server = await createServer({
+  server: { host: "127.0.0.1", port: 0 },
+  logLevel: "error",
+});
+await server.listen();
+const origin = server.resolvedUrls.local[0].replace(/\/$/, "");
+const output = process.env.WEAR_ARTIFACTS ?? "/tmp/hybrid-wear-browser";
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({ args: ["--no-sandbox"] });
+
+async function center(locator) {
+  await locator.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await locator.page().waitForTimeout(100);
+}
+
+async function setup(diameter, scale, locale = "en-US", reducedMotion = "no-preference") {
+  const page = await browser.newPage({
+    viewport: { width: diameter, height: diameter },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion,
+  });
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(
+    ({ scale, locale }) => {
+      localStorage.setItem("locale", locale);
+      window.wearWebUi = {
+        getEnvironment: () => JSON.stringify({ version: 1, scale, round: true }),
+      };
+    },
+    { scale, locale },
+  );
+  await page.route("https://mui.kernelsu.org/**", (route) =>
+    route.fulfill({
+      contentType: "text/css",
+      body: ":root{--primary:#b8e986;--onPrimary:#102008;--background:#000;--onBackground:#fff}",
+    }),
+  );
+  await page.route("https://api.github.com/**", (route) =>
+    route.fulfill({ contentType: "application/json", body: "[]" }),
+  );
+  await page.route(`${origin}/__host-model`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;overflow:clip}iframe{border:0;width:${diameter / scale}px;height:${diameter / scale}px;transform:scale(${scale});transform-origin:0 0;border-radius:50%}</style><iframe src="/"></iframe>`,
+    }),
+  );
+  await page.goto(`${origin}/__host-model`);
+  const frame = page.frames().find((item) => item.parentFrame());
+  await frame.locator(".hm-wear-hero").first().waitFor();
+  await frame.waitForFunction(() => !document.querySelector(".hm-wear-loading"));
+  return { page, frame, errors };
+}
+
+async function selectPage(frame, page, index) {
+  const pager = frame.locator(".wear-pager");
+  await pager.focus();
+  await page.keyboard.press("Home");
+  // The pager has arrow navigation, so read the active index instead of assuming Home.
+  const current = Number(
+    await frame
+      .locator(".wear-pane[data-active=true]")
+      .getAttribute("data-wear-page-index"),
+  );
+  for (let step = current; step < index; step++) await page.keyboard.press("ArrowRight");
+  for (let step = current; step > index; step--) await page.keyboard.press("ArrowLeft");
+  await frame.waitForFunction(
+    (index) =>
+      document
+        .querySelector(`.wear-pane[data-wear-page-index="${index}"]`)
+        ?.getAttribute("data-active") === "true",
+    index,
+  );
+  await page.waitForTimeout(450);
+}
+
+async function click(frame, name) {
+  if (name === "Back") {
+    await frame.evaluate(() => history.back());
+    await frame.page().waitForTimeout(250);
+    return;
+  }
+  if (["Confirm", "Save Config", "Save Changes"].includes(name)) {
+    await frame.evaluate(() => {
+      const viewport = [...document.querySelectorAll(".wear-list-viewport")].find(
+        (element) => !element.closest("[inert]"),
+      );
+      viewport.scrollTop = viewport.scrollHeight;
+    });
+    await frame.page().waitForTimeout(350);
+  }
+  const control = frame.getByRole("button", { name, exact: true });
+  await center(control);
+  await control.click();
+}
+
+async function settled(frame) {
+  await frame.waitForFunction(
+    () =>
+      !document.querySelector(
+        ".wear-navigation-transition-enter-active,.wear-navigation-transition-leave-active",
+      ),
+  );
+}
+async function historyGesture(page, row, gesture) {
+  await center(row);
+  await page.waitForTimeout(250);
+  const box = await row.boundingBox(),
+    x = box.x + box.width * (gesture === "right-edge" ? 0.95 : 0.75),
+    y = box.y + box.height / 2;
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+  });
+  if (gesture === "hold") await page.waitForTimeout(500);
+  if (gesture === "left" || gesture === "right-edge") {
+    for (const fraction of [0.6, 0.4, 0.2, 0.05]) {
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: box.x + box.width * fraction, y }],
+      });
+      await page.waitForTimeout(45);
+    }
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.detach();
+  await page.waitForTimeout(300);
+}
+try {
+  {
+    const { page, frame, errors } = await setup(240, 0.6);
+    await selectPage(frame, page, 2);
+    const module = frame.getByRole("button", { name: /^YouTube ReVanced/ });
+    await center(module);
+    await module.click();
+    await settled(frame);
+    await click(frame, "Back");
+    await settled(frame);
+    await frame.evaluate(async () => {
+      const { API } = await import("/src/lib/api.ts");
+      const { moduleStore } = await import("/src/lib/stores/moduleStore.ts");
+      const scan = API.scanModules;
+      window.refreshedRule = {
+        default_mode: "overlay",
+        paths: { "system/etc/new-rule": "magic" },
+      };
+      API.scanModules = async () =>
+        (await scan()).map((module) =>
+          module.id === "youtube-revanced"
+            ? { ...module, rules: structuredClone(window.refreshedRule) }
+            : module,
+        );
+      API.saveModuleRules = async (id, rules) => {
+        window.savedRule = { id, rules };
+      };
+      window.refreshRules = async (rules) => {
+        window.refreshedRule = rules;
+        await moduleStore.loadModules();
+      };
+      await moduleStore.loadModules();
+    });
+    await center(module);
+    await module.click();
+    await settled(frame);
+    await frame
+      .getByRole("button", { name: "Module default OverlayFS", exact: true })
+      .waitFor();
+    assert.equal(
+      await frame
+        .getByRole("button", { name: "system/etc/new-rule Magic Mount", exact: true })
+        .count(),
+      1,
+    );
+    assert.equal(
+      await frame
+        .getByRole("button", { name: "system/etc/hosts OverlayFS", exact: true })
+        .count(),
+      0,
+    );
+    await click(frame, "Module default OverlayFS");
+    await settled(frame);
+    const vfs = frame.getByRole("radio", { name: "VFS", exact: true });
+    await center(vfs);
+    await vfs.click();
+    await settled(frame);
+    await click(frame, "Back");
+    await settled(frame);
+    await frame.evaluate(() =>
+      window.refreshRules({
+        default_mode: "magic",
+        paths: { "system/etc/server-rule": "overlay" },
+      }),
+    );
+    await center(module);
+    await module.click();
+    await settled(frame);
+    await frame
+      .getByRole("button", { name: "Module default VFS", exact: true })
+      .waitFor();
+    assert.equal(
+      await frame
+        .getByRole("button", { name: "system/etc/new-rule Magic Mount", exact: true })
+        .count(),
+      1,
+    );
+    await click(frame, "Save Changes");
+    await frame.getByRole("status").filter({ hasText: "Module rules saved" }).waitFor();
+    assert.deepEqual(await frame.evaluate(() => window.savedRule), {
+      id: "youtube-revanced",
+      rules: { default_mode: "vfs", paths: { "system/etc/new-rule": "magic" } },
+    });
+    await frame.evaluate(() =>
+      window.refreshRules({
+        default_mode: "overlay",
+        paths: { "system/etc/final-rule": "vfs" },
+      }),
+    );
+    assert.equal(
+      await frame
+        .getByRole("button", { name: "Module default OverlayFS", exact: true })
+        .count(),
+      1,
+    );
+    assert.equal(
+      await frame
+        .getByRole("button", { name: "system/etc/final-rule VFS", exact: true })
+        .count(),
+      1,
+    );
+    await click(frame, "Save Changes");
+    await frame.waitForFunction(
+      () => window.savedRule.rules.paths["system/etc/final-rule"] === "vfs",
+    );
+    assert.deepEqual(await frame.evaluate(() => window.savedRule.rules), {
+      default_mode: "overlay",
+      paths: { "system/etc/final-rule": "vfs" },
+    });
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log(
+      "PASS refresh updates clean rule drafts, preserves edits and resets the baseline after save",
+    );
+  }
+
+  for (const [index, method, fail] of [
+    [0, "scanModules", false],
+    [0, "getBootGuards", true],
+    [2, "getRuntimeStatus", false],
+  ]) {
+    const { page, frame, errors } = await setup(240, 0.6);
+    await selectPage(frame, page, index);
+    await frame.evaluate(
+      async ({ method, fail }) => {
+        const { API } = await import("/src/lib/api.ts");
+        const { sysStore } = await import("/src/lib/stores/sysStore.ts");
+        const { moduleStore } = await import("/src/lib/stores/moduleStore.ts");
+        const { runtimeStore } = await import("/src/lib/stores/runtimeStore.ts");
+        const original = API[method];
+        window.refreshStores = { sysStore, moduleStore, runtimeStore };
+        window.refreshStarted = false;
+        const pending = new Promise((resolve) => {
+          window.finishRefresh = resolve;
+        });
+        API[method] = async () => {
+          window.refreshStarted = true;
+          await pending;
+          if (fail) throw new Error("Controlled refresh failure");
+          return original();
+        };
+      },
+      { method, fail },
+    );
+    await frame
+      .locator(".wear-pane[data-active=true] .wear-list-viewport")
+      .evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+    await page.waitForTimeout(350);
+    await frame.getByRole("button", { name: "Refresh", exact: true }).click();
+    await frame.waitForFunction(
+      (method) =>
+        window.refreshStarted &&
+        !window.refreshStores.sysStore.loading &&
+        (method === "scanModules" || !window.refreshStores.moduleStore.loading),
+      method,
+    );
+    const state = await frame
+      .locator(".wear-pane[data-active=true] .wear-screen")
+      .evaluate((screen) => ({
+        busy: screen.getAttribute("aria-busy"),
+        spinner: !!screen.querySelector(".hm-wear-loading"),
+        disabled: screen.querySelector(".wear-screen-edge button").disabled,
+        visibility: [
+          ...screen.querySelectorAll(":scope > :not(.hm-wear-loading)"),
+          ...document.querySelectorAll(".wear-time,.wear-page-indicator"),
+        ].map((element) => getComputedStyle(element).visibility),
+      }));
+    assert.equal(state.busy, "true");
+    assert.equal(state.spinner, true);
+    assert.equal(state.disabled, true);
+    assert.ok(state.visibility.every((value) => value === "hidden"));
+    await frame.evaluate(() => window.finishRefresh());
+    await frame.waitForFunction(
+      () => !document.querySelector(".wear-pane[data-active=true] .hm-wear-loading"),
+    );
+    assert.equal(
+      await frame.getByRole("button", { name: "Refresh", exact: true }).isDisabled(),
+      false,
+    );
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log(
+    "PASS refresh stays busy until slow module, guard and runtime requests settle",
+  );
+
+  for (const diameter of [192, 240]) {
+    for (const locale of ["zh-CN", "en-US"]) {
+      const { page, frame, errors } = await setup(diameter, 0.6, locale);
+      const zh = locale === "zh-CN";
+      const search = zh ? "搜索模块" : "Search modules",
+        submit = zh ? "搜索" : "Search",
+        advanced = zh ? "高级搜索" : "Advanced search";
+      const recent = () =>
+        frame.locator(".wear-navigation-entry[data-active=true] .hm-search-history-row");
+      const history = () =>
+        frame.evaluate(() =>
+          JSON.parse(localStorage.getItem("wear_search_history:installed-modules")),
+        );
+      await selectPage(frame, page, 2);
+      await click(frame, search);
+      await settled(frame);
+      assert.equal(await frame.getByRole("radio").count(), 0);
+      assert.equal(
+        await frame.getByRole("button", { name: submit, exact: true }).isDisabled(),
+        true,
+      );
+      assert.equal(
+        await frame.getByRole("textbox").getAttribute("placeholder"),
+        zh ? "输入搜索内容" : "Enter a search term",
+      );
+      await page.screenshot({ path: join(output, `search-${diameter}-${locale}.png`) });
+      await frame.getByRole("textbox").fill("   ");
+      assert.equal(
+        await frame.getByRole("button", { name: submit, exact: true }).isDisabled(),
+        true,
+      );
+      await frame.getByRole("textbox").fill("hosts");
+      await click(frame, advanced);
+      await settled(frame);
+      const all = frame.getByRole("radio", { name: zh ? "全部" : "All", exact: true });
+      await center(all);
+      await all.click();
+      assert.equal(await all.isChecked(), true);
+      await click(frame, "Back");
+      await settled(frame);
+      assert.equal(await frame.getByRole("textbox").inputValue(), "hosts");
+      await frame.getByRole("textbox").press("Enter");
+      await settled(frame);
+      assert.equal(await frame.evaluate(() => history.state.entries.length), 2);
+      await frame.getByRole("button", { name: /^Hosts Redirect/ }).waitFor();
+      assert.equal(
+        await frame.getByRole("button", { name: /^YouTube ReVanced/ }).count(),
+        0,
+      );
+      await page.screenshot({ path: join(output, `results-${diameter}-${locale}.png`) });
+      await click(frame, "hosts");
+      await settled(frame);
+      assert.equal(await frame.evaluate(() => history.state.entries.length), 3);
+      await frame.getByRole("textbox").fill("no-such-wear-module");
+      await click(frame, submit);
+      await settled(frame);
+      assert.equal(await frame.evaluate(() => history.state.entries.length), 2);
+      await frame
+        .locator(".wear-navigation-entry[data-active=true] .hm-search-empty")
+        .waitFor();
+      await click(frame, "no-such-wear-module");
+      await settled(frame);
+      await click(frame, "hosts");
+      await settled(frame);
+      assert.equal(await frame.evaluate(() => history.state.entries.length), 2);
+      assert.deepEqual(await history(), ["hosts", "no-such-wear-module"]);
+      await center(frame.getByRole("button", { name: /^Hosts Redirect/ }));
+      await frame.getByRole("button", { name: /^Hosts Redirect/ }).click();
+      await settled(frame);
+      await frame.getByRole("heading", { name: "Hosts Redirect", exact: true }).waitFor();
+      await click(frame, "Back");
+      await settled(frame);
+      assert.equal(
+        await frame.evaluate(() => history.state.entries.at(-1).route),
+        "search-results",
+      );
+      await click(frame, "Back");
+      await settled(frame);
+      assert.equal(
+        await frame.getByRole("button", { name: /^YouTube ReVanced/ }).count(),
+        1,
+      );
+      await frame.evaluate(() => history.forward());
+      await frame.waitForFunction(
+        () => history.state.entries.at(-1).route === "search-results",
+      );
+      await settled(frame);
+      assert.equal(
+        await frame.getByRole("button", { name: "hosts", exact: true }).count(),
+        1,
+      );
+      assert.equal(
+        await frame.getByRole("button", { name: /^Hosts Redirect/ }).count(),
+        1,
+      );
+      assert.equal(
+        await frame.getByRole("button", { name: /^YouTube ReVanced/ }).count(),
+        0,
+      );
+      await click(frame, "Back");
+      await settled(frame);
+      await click(frame, search);
+      await settled(frame);
+      assert.equal(await frame.getByRole("textbox").inputValue(), "");
+      const noMatch = recent().filter({ hasText: "no-such-wear-module" });
+      await historyGesture(page, noMatch, "right-edge");
+      assert.equal(
+        await noMatch.locator(".wear-reveal").getAttribute("data-open"),
+        "true",
+      );
+      assert.deepEqual(await history(), ["hosts", "no-such-wear-module"]);
+      await page.screenshot({
+        path: join(output, `history-delete-${diameter}-${locale}.png`),
+      });
+      await noMatch
+        .getByRole("button", { name: zh ? "删除" : "Delete", exact: true })
+        .click();
+      await noMatch.waitFor({ state: "detached" });
+      assert.deepEqual(await history(), ["hosts"]);
+      const hosts = recent().filter({ hasText: "hosts" });
+      await historyGesture(page, hosts, "hold");
+      assert.equal(await hosts.locator(".wear-reveal").getAttribute("data-open"), "true");
+      assert.deepEqual(await history(), ["hosts"]);
+      await hosts
+        .getByRole("button", { name: zh ? "删除" : "Delete", exact: true })
+        .click();
+      await hosts.waitFor({ state: "detached" });
+      assert.deepEqual(await history(), []);
+      for (let i = 0; i < (diameter === 192 && zh ? 11 : 1); i++) {
+        await frame.getByRole("textbox").fill(`query-${i}`);
+        await click(frame, submit);
+        await settled(frame);
+        await click(frame, `query-${i}`);
+        await settled(frame);
+      }
+      assert.deepEqual(
+        await history(),
+        diameter === 192 && zh
+          ? Array.from({ length: 10 }, (_, i) => `query-${10 - i}`)
+          : ["query-0"],
+      );
+      await page.reload();
+      const reloaded = page.frames().find((f) => f.parentFrame());
+      await reloaded.waitForFunction(
+        () =>
+          document.querySelector(".hm-wear-hero") &&
+          !document.querySelector(".hm-wear-loading"),
+      );
+      await selectPage(reloaded, page, 2);
+      await click(reloaded, search);
+      await settled(reloaded);
+      assert.equal(
+        await reloaded.locator(".hm-search-history-row").count(),
+        diameter === 192 && zh ? 10 : 1,
+      );
+      assert.deepEqual(errors, []);
+      await page.close();
+      console.log(
+        "PASS Wear Manager search input, advanced, history, results, deletion and Back",
+        diameter,
+        locale,
+      );
+    }
+  }
+  for (const diameter of [192, 240]) {
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      const { page, frame, errors } = await setup(diameter, 0.6, "en-US", reducedMotion);
+      await selectPage(frame, page, 3);
+      const viewport = frame.locator(
+        '.wear-pane[data-active="true"] .wear-list-viewport',
+      );
+      await viewport.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await page.waitForTimeout(350);
+      const samples = await frame.getByRole("button", { name: "Back to top" }).evaluate(
+        (button) =>
+          new Promise((resolve) => {
+            const viewport = button
+              .closest(".wear-screen")
+              .querySelector(".wear-list-viewport");
+            const positions = [viewport.scrollTop];
+            const start = performance.now();
+            button.click();
+            function sample() {
+              positions.push(viewport.scrollTop);
+              if (performance.now() - start < 600) {
+                requestAnimationFrame(sample);
+                return;
+              }
+              resolve(positions);
+            }
+            requestAnimationFrame(sample);
+          }),
+      );
+      assert.ok(samples[0] > 100);
+      assert.equal(samples.at(-1), 0);
+      const intermediate = samples.filter(
+        (position) => position > 0 && position < samples[0],
+      );
+      assert.ok(
+        reducedMotion === "reduce"
+          ? intermediate.length === 0
+          : new Set(intermediate).size >= 5,
+        `back-to-top motion: ${diameter}dp / ${reducedMotion}`,
+      );
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  }
+  console.log("PASS animated back to top and reduced motion at 192/240dp");
+
+  {
+    const { page, frame, errors } = await setup(240, 0.6);
+    assert.deepEqual(
+      await frame.locator(".wear-pane .hm-page-heading").allTextContents(),
+      ["Status", "Config", "Modules", "Info"],
+    );
+    assert.match(
+      await frame.locator('[data-wear-page-index="1"]').textContent(),
+      /Default Backend.*OverlayFS/s,
+    );
+    assert.match(
+      await frame.locator('[data-wear-page-index="2"]').textContent(),
+      /Hosts Redirect/,
+    );
+    assert.match(
+      await frame.locator('[data-wear-page-index="3"]').textContent(),
+      /Hybrid Mount/,
+    );
+    const touch = await page.context().newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: 180, y: 120 }],
+    });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: 40, y: 120 }],
+    });
+    await frame.locator('.wear-pager[data-dragging="true"]').waitFor();
+    assert.equal(
+      await frame
+        .locator('.wear-pane[data-active="true"]')
+        .getAttribute("data-wear-page-index"),
+      "0",
+    );
+    const destination = await frame
+      .locator('[data-wear-page-index="1"] .hm-config-card')
+      .first()
+      .boundingBox();
+    assert.ok(destination.x > 0 && destination.x < 240);
+    await page.screenshot({ path: join(output, "first-swipe-in-progress.png") });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await frame.locator('[data-wear-page-index="1"][data-active="true"]').waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log("PASS all main pages loaded at startup and first swipe destination");
+  }
+
+  for (const diameter of [192, 240]) {
+    for (const scale of [0.6, 0.8, 1]) {
+      const { page, frame, errors } = await setup(diameter, scale);
+      await selectPage(frame, page, 1);
+      const backend = frame.getByRole("button", {
+        name: "Default Backend OverlayFS",
+        exact: true,
+      });
+      await center(backend);
+      const target = await backend.evaluate(
+        (element) => element.getBoundingClientRect().height,
+      );
+      assert.ok(
+        target * scale >= 47.9,
+        `target ${target * scale}dp at ${diameter}/${scale}`,
+      );
+      assert.equal(
+        await frame.locator("md-dialog, md-switch, md-outlined-text-field").count(),
+        0,
+      );
+      const history = await frame.evaluate(() => window.history.length);
+      await backend.click();
+      await frame.getByRole("radio", { name: "Magic Mount", exact: true }).waitFor();
+      assert.equal(await frame.evaluate(() => window.history.length), history + 1);
+      await frame.getByRole("radio", { name: "Magic Mount", exact: true }).click();
+      await frame
+        .getByRole("button", { name: "Default Backend Magic Mount", exact: true })
+        .waitFor();
+      await click(frame, "Mount Settings");
+      await click(frame, "Overlay Storage Mode Ext4 image");
+      await frame.getByRole("radio", { name: "Tmpfs", exact: true }).click();
+      await frame
+        .getByRole("button", { name: "Overlay Storage Mode Tmpfs", exact: true })
+        .waitFor();
+      await click(frame, "Module Directory /data/adb/modules");
+      await frame
+        .getByRole("textbox", { name: "Module Directory" })
+        .fill("/data/adb/wear-draft");
+      await click(frame, "Confirm");
+      await frame
+        .getByRole("button", { name: "Module Directory /data/adb/wear-draft" })
+        .waitFor();
+      await click(frame, "Back");
+      await selectPage(frame, page, 0);
+      await selectPage(frame, page, 1);
+      assert.ok(
+        (await frame.locator(".hm-config-card").textContent()).includes(
+          "/data/adb/wear-draft",
+        ),
+      );
+      assert.match(await frame.locator(".hm-config-card").textContent(), /Tmpfs/);
+      await click(frame, "Save Config");
+      await frame
+        .getByRole("status")
+        .filter({ hasText: "Configuration saved" })
+        .waitFor();
+      await click(frame, "Reset");
+      await frame.getByRole("alertdialog").waitFor();
+      await frame.evaluate(() => history.back());
+      await frame.getByRole("alertdialog").waitFor({ state: "hidden" });
+      assert.ok(
+        (await frame.locator(".hm-config-card").textContent()).includes(
+          "/data/adb/wear-draft",
+        ),
+      );
+      assert.match(await frame.locator(".hm-config-card").textContent(), /Tmpfs/);
+      await frame
+        .locator('.wear-pane[data-active="true"] .wear-list-viewport')
+        .evaluate((element) => {
+          element.scrollTop = 0;
+        });
+      await page.waitForTimeout(450);
+      const clock = await frame
+        .locator(".wear-time svg text")
+        .evaluate((element) => element.getBoundingClientRect().y);
+      assert.ok(clock >= 0, `clipped clock: ${clock}`);
+      await frame.locator(".hm-wear-toast").waitFor({ state: "detached" });
+      await page.screenshot({ path: join(output, `config-${diameter}-${scale}.png`) });
+      assert.deepEqual(errors, []);
+      await page.close();
+      console.log(
+        `PASS size, selection, drafts, history and clock: ${diameter}dp / ${scale}`,
+      );
+    }
+  }
+
+  for (const locale of ["zh-CN", "en-US"]) {
+    const { page, frame, errors } = await setup(192, 0.6, locale, "reduce");
+    await selectPage(frame, page, 1);
+    const backend = frame.getByRole("button", {
+      name: locale === "zh-CN" ? "默认后端 OverlayFS" : "Default Backend OverlayFS",
+      exact: true,
+    });
+    await center(backend);
+    await backend.click();
+    await frame.getByRole("radio", { name: "Magic Mount", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await backend.waitFor();
+    assert.equal(
+      await backend.evaluate((element) => document.activeElement === element),
+      true,
+    );
+    await frame.evaluate(() => {
+      document.querySelector(".wear-app").style.setProperty("--wear-font-scale", "1.5");
+    });
+    await center(backend);
+    const overflow = await backend.evaluate(
+      (element) => element.scrollWidth > element.clientWidth + 1,
+    );
+    assert.equal(overflow, false);
+    const transform = await frame
+      .locator('.wear-pane[data-active="true"] .wear-list-item')
+      .nth(1)
+      .evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--wear-item-scale"),
+      );
+    assert.equal(Number(transform), 1);
+    await page.screenshot({ path: join(output, `large-text-${locale}.png`) });
+    await frame.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent("wear-environment-change", {
+          detail: { version: 1, scale: 0.8, round: false },
+        }),
+      ),
+    );
+    await frame.waitForFunction(
+      () => document.querySelector(".wear-frame").dataset.round === "false",
+    );
+    assert.equal(
+      await frame
+        .locator(".wear-app")
+        .evaluate((element) => getComputedStyle(element).getPropertyValue("--wear-unit")),
+      "1.25px",
+    );
+    assert.equal(await frame.locator(".wear-time svg").count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log(
+    "PASS Escape and focus restoration, large text, reduced motion and host changes",
+  );
+
+  {
+    const { page, frame, errors } = await setup(240, 0.6);
+    const reboot = frame.getByRole("button", { name: "Reboot", exact: true });
+    const dialog = frame.getByRole("alertdialog");
+    const commands = [];
+    page.on("console", (message) => {
+      if (message.text() === "[MockAPI] reboot") commands.push(message.text());
+    });
+    await center(reboot);
+    const scroll = await frame
+      .locator('.wear-pane[data-active="true"] .wear-list-viewport')
+      .evaluate((element) => element.scrollTop);
+    await reboot.click();
+    await dialog.waitFor();
+    assert.equal(await dialog.evaluate((element) => element.matches(":modal")), true);
+    assert.equal(await frame.locator(".wear-navigation-entry").count(), 1);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(
+      await reboot.evaluate((element) => document.activeElement === element),
+      true,
+    );
+    assert.equal(
+      await frame
+        .locator('.wear-pane[data-active="true"] .wear-list-viewport')
+        .evaluate((element) => element.scrollTop),
+      scroll,
+    );
+    await reboot.click();
+    await dialog.waitFor();
+    await frame.evaluate(() => history.back());
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(commands, []);
+    await reboot.click();
+    await dialog.waitFor();
+    await dialog.getByRole("button", { name: "Reboot", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(commands, ["[MockAPI] reboot"]);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log("PASS modal confirmation, focus, scroll, Back and one-shot action");
+  }
+
+  {
+    const { page, frame, errors } = await setup(240, 0.6);
+    await click(frame, "System Details");
+    await frame
+      .locator(".wear-navigation-transition-enter-active")
+      .waitFor({ state: "detached" });
+    await frame.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent("wear-back-gesture", {
+          detail: { phase: "progress", progress: 0.5, edge: 0 },
+        }),
+      ),
+    );
+    const preview = await frame.locator(".wear-navigation").evaluate((element) => {
+      const current = element.querySelector(
+        ':scope > .wear-navigation-entry[data-active="true"]',
+      );
+      const previous = element.querySelector(
+        ':scope > .wear-navigation-entry[data-background="true"]',
+      );
+      return {
+        shift: new DOMMatrix(getComputedStyle(current).transform).m41,
+        opacity: Number(getComputedStyle(previous).opacity),
+        depth: history.state.entries.length,
+      };
+    });
+    assert.ok(preview.shift > 100);
+    assert.ok(preview.opacity > 0.6);
+    assert.equal(preview.depth, 2);
+    await page.screenshot({ path: join(output, "predictive-back-progress.png") });
+    await frame.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent("wear-back-gesture", {
+          detail: { phase: "cancel", progress: 0, edge: 0 },
+        }),
+      ),
+    );
+    await page.waitForTimeout(400);
+    assert.equal(await frame.evaluate(() => history.state.entries.length), 2);
+    assert.equal(
+      await frame
+        .locator('.wear-navigation-entry[data-active="true"]')
+        .evaluate((element) => getComputedStyle(element).transform),
+      "none",
+    );
+    const completedFrames = await frame.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const outgoing = document.querySelector(
+            '.wear-navigation > [data-active="true"]',
+          );
+          const incoming = document.querySelector(
+            '.wear-navigation > [data-background="true"]',
+          );
+          const samples = [];
+          const start = performance.now();
+          function sample() {
+            if (history.state.entries.length === 1) {
+              samples.push({
+                outgoingVisible:
+                  outgoing.isConnected &&
+                  getComputedStyle(outgoing).visibility === "visible",
+                incomingShift: new DOMMatrix(getComputedStyle(incoming).transform).m41,
+              });
+            }
+            if (performance.now() - start < 450) {
+              requestAnimationFrame(sample);
+              return;
+            }
+            resolve(samples);
+          }
+          requestAnimationFrame(sample);
+          window.dispatchEvent(
+            new CustomEvent("wear-back-gesture", {
+              detail: { phase: "progress", progress: 0.7, edge: 0 },
+            }),
+          );
+          window.dispatchEvent(
+            new CustomEvent("wear-back-gesture", {
+              detail: { phase: "commit", progress: 0, edge: 0 },
+            }),
+          );
+          history.back();
+        }),
+    );
+    assert.ok(completedFrames.length > 0);
+    assert.ok(
+      completedFrames.every(
+        (sample) => !sample.outgoingVisible && sample.incomingShift === 0,
+      ),
+    );
+    await frame.getByRole("heading", { name: "Status", exact: true }).waitFor();
+    assert.equal(await frame.evaluate(() => history.state.entries.length), 1);
+    assert.equal(
+      await frame.locator(".wear-navigation").getAttribute("data-native-backing"),
+      "false",
+    );
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log("PASS native predictive progress, cancellation and single history pop");
+  }
+
+  const { page, frame, errors } = await setup(240, 0.6);
+  await selectPage(frame, page, 2);
+  await frame.getByRole("button", { name: /^Hosts Redirect/ }).waitFor();
+  const module = frame.getByRole("button", { name: /^Hosts Redirect/ });
+  await center(module);
+  await module.click();
+  await frame.getByRole("heading", { name: "Hosts Redirect" }).waitFor();
+  await click(frame, "Unload");
+  await frame.getByRole("button", { name: "Load", exact: true }).waitFor();
+  await click(frame, "Load");
+  await frame.getByRole("button", { name: "Unload", exact: true }).waitFor();
+  await click(frame, "Add path rule");
+  await frame.getByRole("textbox").fill("/system/etc/wear-test");
+  await click(frame, "Confirm");
+  await click(frame, "system/etc/wear-test OverlayFS");
+  await page.waitForTimeout(400);
+  await center(frame.getByRole("radio", { name: "Magic Mount", exact: true }));
+  await frame.getByRole("radio", { name: "Magic Mount", exact: true }).click();
+  assert.equal(await frame.getByRole("radio", { name: "Magic Mount" }).isChecked(), true);
+  await click(frame, "Back");
+  await click(frame, "Back");
+  await center(frame.getByRole("button", { name: /^Hosts Redirect/ }));
+  await frame.getByRole("button", { name: /^Hosts Redirect/ }).click();
+  assert.equal(
+    await frame.getByRole("button", { name: "system/etc/wear-test Magic Mount" }).count(),
+    1,
+  );
+  await click(frame, "Save Changes");
+  await frame.getByRole("status").filter({ hasText: "Module rules saved" }).waitFor();
+  await click(frame, "Back");
+  await click(frame, "Search modules");
+  await frame
+    .locator(".wear-navigation-transition-enter-active")
+    .waitFor({ state: "detached" });
+  await frame.getByRole("textbox").fill("hosts");
+  await click(frame, "Search");
+  await frame.getByRole("button", { name: /^Hosts Redirect/ }).waitFor();
+  assert.equal(await frame.getByRole("button", { name: /^YouTube ReVanced/ }).count(), 0);
+  assert.equal(await frame.getByRole("button", { name: /^Hosts Redirect/ }).count(), 1);
+  await click(frame, "Back");
+  await frame.getByRole("heading", { name: "Modules", exact: true }).waitFor();
+  await selectPage(frame, page, 1);
+  const viewport = frame.locator('.wear-pane[data-active="true"] .wear-list-viewport');
+  await viewport.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await page.mouse.move(120, 120);
+  await page.mouse.wheel(0, 120);
+  await frame.waitForFunction(
+    () =>
+      document.querySelector('.wear-pane[data-active="true"] .wear-list-viewport')
+        .scrollTop > 0,
+  );
+  assert.equal(
+    await frame
+      .locator('.wear-pane[data-active="true"]')
+      .getAttribute("data-wear-page-index"),
+    "1",
+  );
+  await selectPage(frame, page, 3);
+  const install = frame.getByRole("button", { name: /^Install State/ });
+  await center(install);
+  await install.click();
+  await frame.getByRole("heading", { name: "Install State", exact: true }).waitFor();
+  assert.match(
+    await frame.locator('.wear-navigation-entry[data-active="true"]').textContent(),
+    /CLI binary/,
+  );
+  await click(frame, "Back");
+  await frame.locator(".hm-brand-header").waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log(
+    "PASS runtime load/unload, path drafts, rule save, search and wheel scrolling",
+  );
+} finally {
+  await browser.close();
+  await server.close();
+}

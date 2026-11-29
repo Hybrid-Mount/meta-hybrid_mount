@@ -43,7 +43,9 @@ export default defineConfig({
           const path = id.replaceAll("\\", "/");
           const forbidden =
             flavor === "wear"
-              ? path.includes("/ui/miuix/") || path.includes("/ui/md3/Md3Layout.vue")
+              ? path.includes("/ui/miuix/") ||
+                path.includes("/ui/md3/") ||
+                path.includes("/@material/web/")
               : path.includes("/ui/wear/");
           if (forbidden) this.error(`Unexpected ${flavor} layout dependency: ${id}`);
         }

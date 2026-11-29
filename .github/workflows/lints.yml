@@ -269,3 +269,29 @@ jobs:
             wait "$pid" || status=1
           done
           exit "$status"
+
+  wear-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: webui
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install dependencies and Chromium
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Test Wear browser interactions
+        run: pnpm test:wear
+      - name: Build Wear WebUI
+        run: WEBUI_FLAVOR=wear pnpm build

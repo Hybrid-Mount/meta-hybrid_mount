@@ -16,9 +16,11 @@
     "lint:fix": "eslint . --fix && prettier --write .",
     "preview": "vite preview",
     "test": "vitest run && vue-tsc -b",
-    "typecheck": "vue-tsc -b"
+    "typecheck": "vue-tsc -b",
+    "test:wear": "node tests/wear-browser.mjs"
   },
   "dependencies": {
+    "@hanhanawa/wear-m3e-vue": "file:vendor/hanhanawa-wear-m3e-vue-0.2.0.tgz",
     "@material/web": "^2.5.0",
     "miuix-vue": "^0.1.1",
     "motion-v": "^2.12.0",
@@ -33,6 +35,7 @@
     "eslint": "^10.15.0",
     "eslint-plugin-vue": "^10.12.1",
     "kernelsu": "^3.3.0",
+    "playwright": "1.65.1",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",

@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script setup lang="ts">
+import { ref } from "vue";
+import { WearRadioGroup, WearRadioButton, WearListItem } from "@hanhanawa/wear-m3e-vue";
+import ManagerText from "../components/ManagerText.vue";
+import WearPage from "../components/WearPage.vue";
+import { useWearNavigation, type WearScreen } from "../navigation";
+
+const props = defineProps<{ screen: Extract<WearScreen, { route: "choice" }> }>();
+const selected = ref<string | number | undefined>(props.screen.value);
+const navigation = useWearNavigation();
+function choose(value: string | number | undefined) {
+  selected.value = value;
+  props.screen.options.find((option) => option.value === value)!.select();
+  navigation.back();
+}
+</script>
+
+<template>
+  <WearRadioGroup
+    class="hm-wear-fill"
+    :label="screen.title"
+    :model-value="selected"
+    @update:model-value="choose"
+  >
+    <WearPage :title="screen.title" back>
+      <WearListItem v-for="option in screen.options" :key="option.value" effect="content"
+        ><WearRadioButton :value="option.value"
+          ><ManagerText :text="option.label" /></WearRadioButton
+      ></WearListItem>
+    </WearPage>
+  </WearRadioGroup>
+</template>
