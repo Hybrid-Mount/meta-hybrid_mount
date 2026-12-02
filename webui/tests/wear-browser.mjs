@@ -541,7 +541,7 @@ try {
     const { page, frame, errors } = await setup(240, 0.6);
     assert.deepEqual(
       await frame.locator(".wear-pane .hm-page-heading").allTextContents(),
-      ["Status", "Config", "Modules", "Info"],
+      ["Hybrid Mount", "Config", "Modules", "Info"],
     );
     assert.match(
       await frame.locator('[data-wear-page-index="1"]').textContent(),
@@ -621,22 +621,15 @@ try {
       await frame
         .getByRole("button", { name: "Overlay Storage Mode Tmpfs", exact: true })
         .waitFor();
+      const draft = "/data/adb/wear-draft/modules-with-a-long-directory-name-for-testing";
       await click(frame, "Module Directory /data/adb/modules");
-      await frame
-        .getByRole("textbox", { name: "Module Directory" })
-        .fill("/data/adb/wear-draft");
+      await frame.getByRole("textbox", { name: "Module Directory" }).fill(draft);
       await click(frame, "Confirm");
-      await frame
-        .getByRole("button", { name: "Module Directory /data/adb/wear-draft" })
-        .waitFor();
+      await frame.getByRole("button", { name: `Module Directory ${draft}` }).waitFor();
       await click(frame, "Back");
       await selectPage(frame, page, 0);
       await selectPage(frame, page, 1);
-      assert.ok(
-        (await frame.locator(".hm-config-card").textContent()).includes(
-          "/data/adb/wear-draft",
-        ),
-      );
+      assert.ok((await frame.locator(".hm-config-card").textContent()).includes(draft));
       assert.match(await frame.locator(".hm-config-card").textContent(), /Tmpfs/);
       await click(frame, "Save Config");
       await frame
@@ -647,11 +640,7 @@ try {
       await frame.getByRole("alertdialog").waitFor();
       await frame.evaluate(() => history.back());
       await frame.getByRole("alertdialog").waitFor({ state: "hidden" });
-      assert.ok(
-        (await frame.locator(".hm-config-card").textContent()).includes(
-          "/data/adb/wear-draft",
-        ),
-      );
+      assert.ok((await frame.locator(".hm-config-card").textContent()).includes(draft));
       assert.match(await frame.locator(".hm-config-card").textContent(), /Tmpfs/);
       await frame
         .locator('.wear-pane[data-active="true"] .wear-list-viewport')
@@ -663,6 +652,20 @@ try {
         .locator(".wear-time svg text")
         .evaluate((element) => element.getBoundingClientRect().y);
       assert.ok(clock >= 0, `clipped clock: ${clock}`);
+      const config = frame.locator(".hm-config-card");
+      const icon = await config.locator(".wear-card-metadata").boundingBox();
+      const path = await config.locator(".hm-card-path").boundingBox();
+      assert.ok(path.y >= icon.y + icon.height);
+      assert.ok(
+        await config.locator(".hm-card-path").evaluate((element) => {
+          const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+          return (
+            element.offsetHeight > lineHeight &&
+            element.scrollWidth === element.clientWidth
+          );
+        }),
+        `long path wraps without overflow at ${diameter}dp / ${scale}`,
+      );
       await frame.locator(".hm-wear-toast").waitFor({ state: "detached" });
       await page.screenshot({ path: join(output, `config-${diameter}-${scale}.png`) });
       assert.deepEqual(errors, []);
@@ -670,6 +673,57 @@ try {
       console.log(
         `PASS size, selection, drafts, history and clock: ${diameter}dp / ${scale}`,
       );
+    }
+  }
+
+  for (const diameter of [192, 240]) {
+    for (const locale of ["zh-CN", "en-US"]) {
+      const { page, frame, errors } = await setup(diameter, 0.6, locale);
+      const status = frame.locator('.wear-pane[data-active="true"]');
+      const hero = status.locator(".hm-wear-hero");
+      assert.equal(await hero.getAttribute("data-status"), "abnormal");
+      await frame.evaluate(async () => {
+        const { MockAPI } = await import("/src/lib/api.mock.ts");
+        const { sysStore } = await import("/src/lib/stores/sysStore.ts");
+        const getStatus = MockAPI.getStatus;
+        MockAPI.getStatus = async () => ({
+          ...(await getStatus()),
+          storage_mode: "ext4",
+          mount_error_modules: [],
+          mount_error_reasons: {},
+        });
+        await sysStore.loadStatus();
+      });
+      await status.getByRole("heading", { name: "Hybrid Mount", exact: true }).waitFor();
+      assert.equal(await hero.getAttribute("data-status"), "working");
+      assert.equal(
+        await hero.locator(".hm-hero-version").textContent(),
+        "Hybrid Mount 6.0.0-mock",
+      );
+      const [modules, source] = await Promise.all(
+        (await status.locator(".hm-metric-card").all()).map((card) => card.boundingBox()),
+      );
+      assert.equal(modules.y, source.y, `metric columns at ${diameter}dp ${locale}`);
+      assert.ok(modules.x > 0 && source.x + source.width < diameter);
+      const longest =
+        locale === "zh-CN"
+          ? "Ext4 镜像 · Magic Mount · VFS"
+          : "Ext4 image · Magic Mount · VFS";
+      const backend = hero.locator(".hm-hero-backend");
+      assert.equal(await backend.textContent(), longest);
+      const lines = await backend.evaluate((element) =>
+        Math.round(
+          element.offsetHeight / parseFloat(getComputedStyle(element).lineHeight),
+        ),
+      );
+      assert.ok(
+        lines <= (diameter === 192 ? 3 : 2),
+        `${lines} backend lines at ${diameter}dp ${locale}`,
+      );
+      assert.deepEqual(errors, []);
+      await page.screenshot({ path: join(output, `status-${diameter}-${locale}.png`) });
+      await page.close();
+      console.log("PASS compact status summary", diameter, locale);
     }
   }
 
@@ -863,7 +917,7 @@ try {
         (sample) => !sample.outgoingVisible && sample.incomingShift === 0,
       ),
     );
-    await frame.getByRole("heading", { name: "Status", exact: true }).waitFor();
+    await frame.getByRole("heading", { name: "Hybrid Mount", exact: true }).waitFor();
     assert.equal(await frame.evaluate(() => history.state.entries.length), 1);
     assert.equal(
       await frame.locator(".wear-navigation").getAttribute("data-native-backing"),

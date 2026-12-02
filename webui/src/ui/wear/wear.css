@@ -578,8 +578,7 @@ html.wear-active,
 }
 
 .hm-card-detail,
-.hm-card-pair,
-.hm-hero-label {
+.hm-card-pair {
   font-size: calc(12 * var(--wear-unit) * var(--wear-font-scale));
   line-height: calc(17 * var(--wear-unit) * var(--wear-font-scale));
 }
@@ -588,56 +587,109 @@ html.wear-active,
   color: var(--wear-color-on-surface-variant);
 }
 
-.hm-hero-label,
-.hm-metric-card .hm-card-detail {
-  font-weight: 500;
+.wear-frame[data-round="true"] .hm-status-screen .wear-list-track {
+  padding-block-start: calc(var(--wear-top-clearance) - 13 * var(--wear-unit));
+}
+
+.hm-manager-app .hm-status-screen .hm-page-heading .wear-list-header {
+  min-block-size: calc(22 * var(--wear-unit));
+  padding-block: 0;
+  font-size: var(--wear-type-title-small-size);
+  line-height: var(--wear-type-title-small-line-height);
+  font-weight: 600;
+}
+
+.wear-frame[data-round="true"] .hm-status-summary {
+  margin-inline: calc(-5 * var(--wear-unit));
+}
+
+.hm-wear-hero {
+  --hm-hero-mark-size: clamp(
+    calc(38 * var(--wear-unit)),
+    calc((var(--wear-screen-diameter) / 4 - 10) * var(--wear-unit)),
+    calc(50 * var(--wear-unit))
+  );
 }
 
 .hm-manager-app .hm-wear-hero .wear-card-face {
-  min-height: calc(75 * var(--wear-unit));
-  padding: calc(12 * var(--wear-unit)) calc(18 * var(--wear-unit))
-    calc(14 * var(--wear-unit));
-  border-radius: calc(26 * var(--wear-unit));
+  padding: calc(7 * var(--wear-unit)) calc(10 * var(--wear-unit));
+  padding-inline-end: calc(var(--hm-hero-mark-size) - 4 * var(--wear-unit));
+  border-radius: calc(20 * var(--wear-unit));
 }
 
-.hm-hero-value {
+.hm-wear-hero[data-status="abnormal"] .wear-card-face {
+  background: var(--wear-color-error-container);
+}
+
+.hm-manager-app .hm-wear-hero .wear-card-content {
+  gap: calc(2 * var(--wear-unit));
   color: var(--wear-color-on-primary-container);
-  font-size: calc(27 * var(--wear-unit) * var(--wear-font-scale));
-  line-height: calc(32 * var(--wear-unit) * var(--wear-font-scale));
+}
+
+.hm-manager-app .hm-wear-hero[data-status="abnormal"] .wear-card-content {
+  color: var(--wear-color-on-error-container);
+}
+
+.hm-hero-label {
+  font-size: var(--wear-type-label-medium-size);
+  line-height: var(--wear-type-label-medium-line-height);
   font-weight: 600;
-  overflow-wrap: anywhere;
+}
+
+.hm-hero-backend,
+.hm-hero-version {
+  font-size: calc(11 * var(--wear-unit) * var(--wear-font-scale));
+  line-height: var(--wear-type-label-small-line-height);
+}
+
+.hm-hero-version {
+  margin-block-start: calc(2 * var(--wear-unit));
+}
+
+.hm-hero-mark {
+  position: absolute;
+  inset-inline-end: calc(-7 * var(--wear-unit));
+  inset-block-end: calc(-9 * var(--wear-unit));
+  inline-size: var(--hm-hero-mark-size);
+  block-size: var(--hm-hero-mark-size);
+  color: var(--wear-color-primary);
+}
+
+.hm-wear-hero[data-status="working"] .hm-hero-mark {
+  border: calc(3 * var(--wear-unit)) solid currentColor;
+  border-radius: 50%;
+  padding: calc(6 * var(--wear-unit));
+}
+
+.hm-wear-hero[data-status="abnormal"] .hm-hero-mark {
+  color: var(--wear-color-on-error-container);
 }
 
 .hm-metrics-grid {
   display: grid;
   grid-template-columns: repeat(
     auto-fit,
-    minmax(min(100%, calc(86 * var(--wear-unit) * var(--wear-font-scale))), 1fr)
+    minmax(min(100%, calc(82 * var(--wear-unit) * var(--wear-font-scale))), 1fr)
   );
   gap: calc(6 * var(--wear-unit));
-  margin-inline: calc(6 * var(--wear-unit));
 }
 
 .hm-manager-app .hm-metric-card .wear-card-face {
-  min-height: calc(65 * var(--wear-unit));
-  padding: calc(10 * var(--wear-unit)) calc(12 * var(--wear-unit));
-  border-radius: calc(20 * var(--wear-unit));
+  min-block-size: calc(36 * var(--wear-unit));
+  justify-content: center;
+  padding: calc(5 * var(--wear-unit)) calc(6 * var(--wear-unit));
+  border-radius: calc(13 * var(--wear-unit));
 }
 
-.hm-metric-value,
-.hm-metric-source {
-  color: var(--wear-color-primary);
-  font-weight: 600;
-  line-height: calc(27 * var(--wear-unit) * var(--wear-font-scale));
-  overflow-wrap: anywhere;
+.hm-metric-card .hm-card-pair {
+  gap: calc(4 * var(--wear-unit));
+  color: var(--wear-color-on-surface);
+  font-size: calc(11 * var(--wear-unit) * var(--wear-font-scale));
+  line-height: var(--wear-type-label-small-line-height);
 }
 
-.hm-metric-value {
-  font-size: calc(25 * var(--wear-unit) * var(--wear-font-scale));
-}
-
-.hm-metric-source {
-  font-size: var(--wear-type-label-medium-size);
+.hm-metric-card .hm-card-pair strong {
+  flex-shrink: 0;
 }
 
 .hm-card-pair {
@@ -690,18 +742,30 @@ html.wear-active,
 }
 
 .hm-manager-app .hm-config-card .wear-card-face {
-  padding: calc(12 * var(--wear-unit)) calc(14 * var(--wear-unit));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(4 * var(--wear-unit));
+  padding: calc(10 * var(--wear-unit)) calc(14 * var(--wear-unit));
 }
 
 .hm-config-card .wear-card-metadata {
-  position: absolute;
-  inset-inline-end: calc(14 * var(--wear-unit));
-  top: calc(12 * var(--wear-unit));
-  color: var(--wear-color-primary);
+  grid-area: 1 / 2;
+}
+
+.hm-manager-app .hm-config-card .wear-card-metadata .wear-icon {
+  width: calc(30 * var(--wear-unit));
+  height: calc(30 * var(--wear-unit));
+  padding: calc(5 * var(--wear-unit));
 }
 
 .hm-config-card .wear-label {
-  padding-inline-end: calc(42 * var(--wear-unit));
+  grid-area: 1 / 1;
+}
+
+.hm-manager-app .hm-config-card .wear-card-content {
+  grid-column: 1 / -1;
+  gap: calc(4 * var(--wear-unit));
 }
 
 .hm-brand-mark {

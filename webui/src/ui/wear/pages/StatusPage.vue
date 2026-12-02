@@ -11,7 +11,11 @@ import {
 import { sysStore } from "../../../lib/stores/sysStore";
 import { moduleStore } from "../../../lib/stores/moduleStore";
 import { configStore } from "../../../lib/stores/configStore";
-import { backendDisplayKeys, collectStatusErrors } from "../../../lib/statusMounts";
+import {
+  backendDisplayKeys,
+  collectStatusErrors,
+  statusFailureSummary,
+} from "../../../lib/statusMounts";
 import ManagerRow from "../components/ManagerRow.vue";
 import ManagerIcon from "../components/ManagerIcon.vue";
 import WearPage from "../components/WearPage.vue";
@@ -24,11 +28,10 @@ const refreshing = ref(false);
 const loading = computed(
   () => refreshing.value || sysStore.loading || moduleStore.loading,
 );
-const backend = computed(
-  () =>
-    backendDisplayKeys(sysStore.state, sysStore.vfsSupported)
-      .map((key) => t(key))
-      .join(" · ") || t("status.notReady"),
+const backend = computed(() =>
+  backendDisplayKeys(sysStore.state, sysStore.vfsSupported)
+    .map((key) => t(key))
+    .join(" · "),
 );
 const mounted = computed(
   () => moduleStore.modules.filter((module) => module.is_mounted).length,
@@ -39,6 +42,23 @@ const errors = computed(() =>
     moduleScanError: moduleStore.loadError,
   }),
 );
+const status = computed(() => {
+  if (errors.value.length) return "abnormal";
+  if (!sysStore.state || sysStore.state.timestamp <= 0) return "notReady";
+  if (!sysStore.installState?.installed || !sysStore.installState.compatible) {
+    return "abnormal";
+  }
+  const failure = statusFailureSummary(
+    sysStore.state,
+    {
+      abnormal: t("status.abnormal"),
+      loadError: t("status.loadError"),
+      mountFailures: (count) => t("status.mountFailures", { count }),
+    },
+    sysStore.vfsSupported,
+  );
+  return failure ? "abnormal" : "working";
+});
 const statistics = computed(() => [
   {
     mode: "overlay",
@@ -96,7 +116,7 @@ onMounted(refresh);
 <template>
   <LoadFailurePage
     v-if="sysStore.loadError && !sysStore.hasLoaded"
-    :title="t('tabs.status')"
+    :title="t('common.appName')"
     :reason="t('wear.statusUnavailable')"
     :detail="sysStore.loadError"
     :loading="loading"
@@ -104,10 +124,43 @@ onMounted(refresh);
   />
   <WearPage
     v-else
-    :title="t('tabs.status')"
+    class="hm-status-screen"
+    :title="t('common.appName')"
     :loading="loading"
     :loading-label="t('status.checking')"
   >
+    <WearListItem class="hm-status-summary" effect="none">
+      <WearCard variant="filled" class="hm-wear-hero" :data-status="status">
+        <strong class="hm-hero-label">{{ t(`status.${status}`) }}</strong>
+        <span v-if="backend" class="hm-hero-backend">{{ backend }}</span>
+        <span class="hm-hero-version">{{
+          t("status.workingVersion", { version: sysStore.version })
+        }}</span>
+        <span class="hm-hero-mark" aria-hidden="true">
+          <ManagerIcon
+            :name="
+              status === 'working' ? 'check' : status === 'abnormal' ? 'error' : 'info'
+            "
+          />
+        </span>
+      </WearCard>
+    </WearListItem>
+    <WearListItem class="hm-status-summary" effect="none">
+      <div class="hm-metrics-grid">
+        <WearCard class="hm-metric-card">
+          <span class="hm-card-pair">
+            <span>{{ t("status.moduleActive") }}</span>
+            <strong>{{ moduleStore.hasLoaded ? mounted : "…" }}</strong>
+          </span>
+        </WearCard>
+        <WearCard class="hm-metric-card">
+          <span class="hm-card-pair">
+            <span>{{ t("status.mountSource") }}</span>
+            <strong>{{ sysStore.installState?.mount_source || "-" }}</strong>
+          </span>
+        </WearCard>
+      </div>
+    </WearListItem>
     <WearListItem v-if="errors.length" effect="surface"
       ><ManagerRow
         icon="error"
@@ -122,28 +175,6 @@ onMounted(refresh);
           })
         "
     /></WearListItem>
-    <WearListItem effect="none"
-      ><WearCard variant="filled" class="hm-wear-hero">
-        <span class="hm-hero-label">{{ t("status.backendTitle") }}</span>
-        <strong class="hm-hero-value">{{ backend }}</strong>
-      </WearCard></WearListItem
-    >
-    <WearListItem effect="none"
-      ><div class="hm-metrics-grid">
-        <WearCard class="hm-metric-card"
-          ><strong class="hm-metric-value">{{
-            moduleStore.hasLoaded ? mounted : "…"
-          }}</strong
-          ><span class="hm-card-detail">{{ t("status.moduleActive") }}</span></WearCard
-        >
-        <WearCard class="hm-metric-card"
-          ><strong class="hm-metric-source">{{
-            sysStore.installState?.mount_source || "-"
-          }}</strong
-          ><span class="hm-card-detail">{{ t("status.mountSource") }}</span></WearCard
-        >
-      </div></WearListItem
-    >
     <WearListItem
       ><WearListSubHeader>{{ t("status.modeStats") }}</WearListSubHeader></WearListItem
     >
