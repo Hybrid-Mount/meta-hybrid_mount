@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@hanhanawa/wear-m3e-vue':
-        specifier: file:vendor/hanhanawa-wear-m3e-vue-0.2.0.tgz
-        version: file:vendor/hanhanawa-wear-m3e-vue-0.2.0.tgz(vue@3.5.46(typescript@6.0.3))
+        specifier: 0.2.0
+        version: 0.2.0(vue@3.5.46(typescript@6.0.3))
       '@material/web':
         specifier: ^2.5.0
         version: 2.5.0
@@ -137,9 +137,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@hanhanawa/wear-m3e-vue@file:vendor/hanhanawa-wear-m3e-vue-0.2.0.tgz':
-    resolution: {integrity: sha512-/8Boyv+kItP+pXNd+HmfQzDbsk0Gwo1ejvIw7XL03qOkB8tv6e2msQKM7fjj0X/MadeWRCCEWSiL7su1vhDVxA==, tarball: file:vendor/hanhanawa-wear-m3e-vue-0.2.0.tgz}
-    version: 0.2.0
+  '@hanhanawa/wear-m3e-vue@0.2.0':
+    resolution: {integrity: sha512-jfcBKTA3wdy48Kxx36jm7tS9xCabmb7VrqoyMvpKXCKK18uxgP8l0+t8nsIBMzfeAe/+sB4o5vxuZnRdRryWYA==}
     engines: {node: '>=24'}
     peerDependencies:
       vue: ^3.5.0
@@ -1275,7 +1274,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@hanhanawa/wear-m3e-vue@file:vendor/hanhanawa-wear-m3e-vue-0.2.0.tgz(vue@3.5.46(typescript@6.0.3))':
+  '@hanhanawa/wear-m3e-vue@0.2.0(vue@3.5.46(typescript@6.0.3))':
     dependencies:
       vue: 3.5.46(typescript@6.0.3)
 

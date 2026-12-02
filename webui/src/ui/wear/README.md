@@ -21,7 +21,9 @@ WEBUI_FLAVOR=wear corepack pnpm build
 Development uses `api.mock.ts`. Production uses the existing KernelSU/APatch bridge.
 The browser regression script starts its own Vite server and uses the installed
 component archive. Screenshots go to `/tmp/hybrid-wear-browser`, or `WEAR_ARTIFACTS`.
-See `webui/vendor/README.md` for the packaged component source and update procedure.
+The Wear build uses the public npm package `@hanhanawa/wear-m3e-vue` at the exact version
+pinned in `webui/package.json`. Update that pin and regenerate the lockfile with the
+project's pnpm version, then run the Wear tests and build above.
 
 ## Manager integration
 

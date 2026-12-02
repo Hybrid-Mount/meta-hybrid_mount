@@ -46,7 +46,7 @@ export default defineConfig({
               ? path.includes("/ui/miuix/") ||
                 path.includes("/ui/md3/") ||
                 path.includes("/@material/web/")
-              : path.includes("/ui/wear/");
+              : path.includes("/ui/wear/") || path.includes("/@hanhanawa/wear-m3e-vue/");
           if (forbidden) this.error(`Unexpected ${flavor} layout dependency: ${id}`);
         }
       },

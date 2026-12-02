@@ -20,7 +20,7 @@
     "test:wear": "node tests/wear-browser.mjs"
   },
   "dependencies": {
-    "@hanhanawa/wear-m3e-vue": "file:vendor/hanhanawa-wear-m3e-vue-0.2.0.tgz",
+    "@hanhanawa/wear-m3e-vue": "0.2.0",
     "@material/web": "^2.5.0",
     "miuix-vue": "^0.1.1",
     "motion-v": "^2.13.0",
