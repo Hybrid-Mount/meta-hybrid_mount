@@ -130,7 +130,19 @@ onMounted(refresh);
     :loading-label="t('status.checking')"
   >
     <WearListItem class="hm-status-summary" effect="none">
-      <WearCard variant="filled" class="hm-wear-hero" :data-status="status">
+      <WearCard
+        class="hm-wear-hero"
+        :data-status="status"
+        :actionable="errors.length > 0"
+        @click="
+          errors.length &&
+          navigation.open({
+            route: 'status',
+            section: 'errors',
+            title: t('common.statusErrors'),
+          })
+        "
+      >
         <strong class="hm-hero-label">{{ t(`status.${status}`) }}</strong>
         <span v-if="backend" class="hm-hero-backend">{{ backend }}</span>
         <span class="hm-hero-version">{{
@@ -161,20 +173,6 @@ onMounted(refresh);
         </WearCard>
       </div>
     </WearListItem>
-    <WearListItem v-if="errors.length" effect="surface"
-      ><ManagerRow
-        icon="error"
-        tone="error"
-        actionable
-        :label="t('common.statusErrors')"
-        @click="
-          navigation.open({
-            route: 'status',
-            section: 'errors',
-            title: t('common.statusErrors'),
-          })
-        "
-    /></WearListItem>
     <WearListItem
       ><WearListSubHeader>{{ t("status.modeStats") }}</WearListSubHeader></WearListItem
     >

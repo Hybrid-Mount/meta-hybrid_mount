@@ -617,17 +617,29 @@ html.wear-active,
   border-radius: calc(20 * var(--wear-unit));
 }
 
-.hm-wear-hero[data-status="abnormal"] .wear-card-face {
-  background: var(--wear-color-error-container);
+button.hm-wear-hero:focus-visible .wear-card-face {
+  border-color: var(--wear-color-outline);
+}
+
+button.hm-wear-hero .wear-card-face::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(11 * var(--wear-unit));
+  inset-inline-end: calc(12 * var(--wear-unit));
+  inline-size: calc(6 * var(--wear-unit));
+  block-size: calc(6 * var(--wear-unit));
+  border-block-start: calc(2 * var(--wear-unit)) solid currentColor;
+  border-inline-end: calc(2 * var(--wear-unit)) solid currentColor;
+  color: var(--wear-color-on-surface-variant);
+  transform: rotate(45deg);
+}
+
+button.hm-wear-hero:dir(rtl) .wear-card-face::after {
+  transform: rotate(-45deg);
 }
 
 .hm-manager-app .hm-wear-hero .wear-card-content {
   gap: calc(2 * var(--wear-unit));
-  color: var(--wear-color-on-primary-container);
-}
-
-.hm-manager-app .hm-wear-hero[data-status="abnormal"] .wear-card-content {
-  color: var(--wear-color-on-error-container);
 }
 
 .hm-hero-label {
@@ -652,7 +664,7 @@ html.wear-active,
   inset-block-end: calc(-9 * var(--wear-unit));
   inline-size: var(--hm-hero-mark-size);
   block-size: var(--hm-hero-mark-size);
-  color: var(--wear-color-primary);
+  color: var(--wear-color-on-surface-variant);
 }
 
 .hm-wear-hero[data-status="working"] .hm-hero-mark {
@@ -662,7 +674,7 @@ html.wear-active,
 }
 
 .hm-wear-hero[data-status="abnormal"] .hm-hero-mark {
-  color: var(--wear-color-on-error-container);
+  color: var(--wear-color-error);
 }
 
 .hm-metrics-grid {

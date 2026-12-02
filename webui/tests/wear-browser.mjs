@@ -681,7 +681,33 @@ try {
       const { page, frame, errors } = await setup(diameter, 0.6, locale);
       const status = frame.locator('.wear-pane[data-active="true"]');
       const hero = status.locator(".hm-wear-hero");
+      const statusErrors = locale === "zh-CN" ? "出现问题" : "Something went wrong";
+      const cardBackground = (card) =>
+        card
+          .locator(".wear-card-face")
+          .evaluate((face) => getComputedStyle(face).backgroundColor);
+      const neutralBackground = await cardBackground(
+        status.locator(".hm-metric-card").first(),
+      );
       assert.equal(await hero.getAttribute("data-status"), "abnormal");
+      assert.equal(await cardBackground(hero), neutralBackground);
+      assert.equal(await status.getByText(statusErrors, { exact: true }).count(), 0);
+      await page.screenshot({
+        path: join(output, `status-abnormal-${diameter}-${locale}.png`),
+      });
+      await status
+        .getByRole("button", {
+          name: locale === "zh-CN" ? /运行异常/ : /Needs attention/,
+        })
+        .click();
+      await frame.getByRole("heading", { name: statusErrors, exact: true }).waitFor();
+      await frame
+        .getByText(locale === "zh-CN" ? "模块挂载失败" : "A module failed to mount", {
+          exact: false,
+        })
+        .waitFor();
+      await click(frame, "Back");
+      await settled(frame);
       await frame.evaluate(async () => {
         const { MockAPI } = await import("/src/lib/api.mock.ts");
         const { sysStore } = await import("/src/lib/stores/sysStore.ts");
@@ -696,6 +722,8 @@ try {
       });
       await status.getByRole("heading", { name: "Hybrid Mount", exact: true }).waitFor();
       assert.equal(await hero.getAttribute("data-status"), "working");
+      assert.equal(await hero.evaluate((card) => card.tagName), "ARTICLE");
+      assert.equal(await cardBackground(hero), neutralBackground);
       assert.equal(
         await hero.locator(".hm-hero-version").textContent(),
         "Hybrid Mount 6.0.0-mock",
@@ -720,8 +748,14 @@ try {
         lines <= (diameter === 192 ? 3 : 2),
         `${lines} backend lines at ${diameter}dp ${locale}`,
       );
-      assert.deepEqual(errors, []);
       await page.screenshot({ path: join(output, `status-${diameter}-${locale}.png`) });
+      await frame.evaluate(async () => {
+        const { sysStore } = await import("/src/lib/stores/sysStore.ts");
+        sysStore.state.failed_stage = "mount";
+      });
+      assert.equal(await hero.getAttribute("data-status"), "abnormal");
+      assert.equal(await hero.evaluate((card) => card.tagName), "ARTICLE");
+      assert.deepEqual(errors, []);
       await page.close();
       console.log("PASS compact status summary", diameter, locale);
     }
