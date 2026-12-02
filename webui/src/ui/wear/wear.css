@@ -617,6 +617,11 @@ html.wear-active,
   border-radius: calc(20 * var(--wear-unit));
 }
 
+.hm-wear-hero[data-status="abnormal"] .wear-card-face {
+  background: var(--wear-color-error-container);
+  color: var(--wear-color-on-error-container);
+}
+
 button.hm-wear-hero:focus-visible .wear-card-face {
   border-color: var(--wear-color-outline);
 }
@@ -630,7 +635,6 @@ button.hm-wear-hero .wear-card-face::after {
   block-size: calc(6 * var(--wear-unit));
   border-block-start: calc(2 * var(--wear-unit)) solid currentColor;
   border-inline-end: calc(2 * var(--wear-unit)) solid currentColor;
-  color: var(--wear-color-on-surface-variant);
   transform: rotate(45deg);
 }
 
@@ -673,8 +677,8 @@ button.hm-wear-hero:dir(rtl) .wear-card-face::after {
   padding: calc(6 * var(--wear-unit));
 }
 
-.hm-wear-hero[data-status="abnormal"] .hm-hero-mark {
-  color: var(--wear-color-error);
+.hm-wear-hero[data-status="abnormal"] :is(.wear-card-content, .hm-hero-mark) {
+  color: inherit;
 }
 
 .hm-metrics-grid {

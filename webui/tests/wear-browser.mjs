@@ -690,7 +690,8 @@ try {
         status.locator(".hm-metric-card").first(),
       );
       assert.equal(await hero.getAttribute("data-status"), "abnormal");
-      assert.equal(await cardBackground(hero), neutralBackground);
+      const abnormalBackground = await cardBackground(hero);
+      assert.notEqual(abnormalBackground, neutralBackground);
       assert.equal(await status.getByText(statusErrors, { exact: true }).count(), 0);
       await page.screenshot({
         path: join(output, `status-abnormal-${diameter}-${locale}.png`),
@@ -706,6 +707,10 @@ try {
           exact: false,
         })
         .waitFor();
+      const errorBackground = await frame
+        .locator('.wear-alert[data-tone="error"] .wear-surface-visual')
+        .evaluate((face) => getComputedStyle(face).backgroundColor);
+      assert.equal(abnormalBackground, errorBackground);
       await click(frame, "Back");
       await settled(frame);
       await frame.evaluate(async () => {
@@ -755,6 +760,7 @@ try {
       });
       assert.equal(await hero.getAttribute("data-status"), "abnormal");
       assert.equal(await hero.evaluate((card) => card.tagName), "ARTICLE");
+      assert.equal(await cardBackground(hero), errorBackground);
       assert.deepEqual(errors, []);
       await page.close();
       console.log("PASS compact status summary", diameter, locale);
