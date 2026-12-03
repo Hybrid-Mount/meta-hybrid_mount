@@ -1,6 +1,6 @@
 # Hybrid Mount
 
-<img src="../icon.svg" alt="Hybrid Mount logo" align="right" width="120" />
+<img src="../assets/icon.svg" alt="Hybrid Mount logo" align="right" width="120" />
 
 Hybrid Mount est un méta-module de montage hybride pour KernelSU et APatch. Au démarrage, il analyse les autres modules et sélectionne OverlayFS, Magic Mount, VFS ou l'ignorance selon les règles globales, du module et du chemin.
 Les répertoires sources des modules sont toujours traités comme des entrées en lecture seule.
@@ -41,6 +41,8 @@ default_mode = "magic"
 Les chemins des règles sont relatifs à la racine du module. Les règles de module et de chemin peuvent aussi utiliser `ignore` ; le backend global par défaut accepte `overlay`, `magic` ou `vfs`. VFS est un chemin d'injection, pas un montage réel. Les conflits de fichier, de type ou de `.replace` provoquent l'échec immédiat de la planification du démarrage. Les modifications prennent effet après redémarrage.
 
 Ce routage ne modifie pas la vérification de l'existence de la fonctionnalité `CONFIG_TMPFS_XATTR`. Avec KernelSU, l'installation supprime l'intégralité du répertoire `lkm/` du module et l'exécution utilise uniquement la fonction ioctl officielle `NukeExt4Sysfs`. Les installations sur APatch et les autres environnements sans KSU conservent le LKM et tentent de l'utiliser par défaut après le montage de la zone tampon ext4. Les fichiers `.ko` fournis prennent uniquement en charge l'architecture aarch64. La sélection automatique exige une correspondance exacte entre la branche du noyau et l'étiquette Android/GKI ; les combinaisons inconnues sont rejetées. La compatibilité ABI des LKM précompilés doit tout de même être validée sur l'appareil physique correspondant. Si l'appareil plante pendant `insmod`, un marqueur coupe-circuit persistant empêchera le chargement du LKM au démarrage suivant tout en préservant le reste des fonctionnalités de Hybrid Mount. Consulter [`module/lkm/README.md`](../module/lkm/README.md) pour la matrice de compatibilité, les sommes de contrôle, les sources et les licences.
+
+Pour personnaliser les montages, placez vos scripts Lua 5.5.1 dans `/data/adb/hybrid-mount/lua/`, puis redémarrez. L’API 1 permet de définir des montages globaux. Avec l’API 2, `change_mount(path, mode)` sélectionne le backend pour un fichier ou une arborescence du module. [Exemples et référence en anglais](CUSTOM_MOUNT.md#english-reference)
 
 ## Backend VFS
 

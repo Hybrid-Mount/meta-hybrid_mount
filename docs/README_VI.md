@@ -1,6 +1,6 @@
 # Hybrid Mount
 
-<img src="../icon.svg" alt="Hybrid Mount logo" align="right" width="120" />
+<img src="../assets/icon.svg" alt="Hybrid Mount logo" align="right" width="120" />
 
 Hybrid Mount là siêu mô-đun gắn kết kết hợp dành cho KernelSU và APatch. Trong quá trình khởi động, mô-đun quét các mô-đun khác rồi chọn OverlayFS, Magic Mount, VFS hoặc bỏ qua cho từng mục dựa trên quy tắc toàn cục, quy tắc mô-đun và quy tắc đường dẫn. Thư mục nguồn của mô-đun luôn được xem là dữ liệu đầu vào chỉ đọc.
 
@@ -39,6 +39,8 @@ default_mode = "magic"
 Đường dẫn trong quy tắc được viết tương đối với thư mục gốc của mô-đun. Quy tắc cấp mô-đun và cấp đường dẫn cũng có thể dùng `ignore`; backend mặc định toàn cục chấp nhận `overlay`, `magic` hoặc `vfs`. VFS là đường dẫn tiêm, không phải gắn kết thực. Xung đột về tệp, kiểu hoặc `.replace` sẽ khiến giai đoạn lập kế hoạch khi khởi động báo lỗi ngay lập tức. Thay đổi cấu hình có hiệu lực sau khi khởi động lại.
 
 Cơ chế phân luồng này không thay đổi bước kiểm tra khả năng `CONFIG_TMPFS_XATTR` hiện có của dự án. Trên KernelSU, quá trình cài đặt xóa toàn bộ thư mục `lkm/` của mô-đun và khi chạy chỉ sử dụng ioctl `NukeExt4Sysfs` chính thức. Các bản cài đặt APatch và môi trường không phải KSU giữ lại LKM và mặc định thử dùng nó sau khi gắn kết vùng staging ext4. Các tệp `.ko` đi kèm chỉ hỗ trợ aarch64. Việc chọn tự động yêu cầu dòng kernel và thẻ Android/GKI khớp chính xác; các tổ hợp không xác định sẽ bị từ chối. LKM dựng sẵn vẫn phải được kiểm tra khả năng tương thích ABI trên thiết bị thực tương ứng. Nếu thiết bị gặp sự cố trong lúc chạy `insmod`, một dấu ngắt mạch bền vững sẽ ngăn LKM được tải lại ở lần khởi động tiếp theo mà vẫn giữ các chức năng khác của Hybrid Mount. Xem [`module/lkm/README.md`](../module/lkm/README.md) để biết ma trận hỗ trợ, checksum, nguồn và giấy phép.
+
+Để tùy chỉnh việc gắn kết, hãy đặt các tập lệnh Lua 5.5.1 vào `/data/adb/hybrid-mount/lua/` rồi khởi động lại thiết bị. API 1 cho phép khai báo các gắn kết toàn cục. Với API 2, `change_mount(path, mode)` chọn backend cho một tệp hoặc cả cây thư mục trong mô-đun. [Ví dụ và tài liệu API bằng tiếng Anh](CUSTOM_MOUNT.md#english-reference)
 
 ## Backend VFS
 

@@ -11,8 +11,8 @@ fi
 PACKAGE_FLAVOR=$(sed -n 's/^packageFlavor=//p' "$MODPATH/module.prop")
 if [ "$PACKAGE_FLAVOR" = "wear" ]; then
   case "$ARCH" in
-  arm64 | arm) ;;
-  *) abort "! Wear package supports arm64 and armv7 only: $ARCH" ;;
+  arm64 | arm | x64) ;;
+  *) abort "! Wear package supports arm64, armv7 and x86_64 only: $ARCH" ;;
   esac
 fi
 
@@ -69,6 +69,10 @@ rm -rf "$MODPATH/binaries"
 
 BASE_DIR="/data/adb/hybrid-mount"
 mkdir -p "$BASE_DIR"
+if [ ! -L "$BASE_DIR/lua" ]; then
+  mkdir -p "$BASE_DIR/lua"
+  set_perm "$BASE_DIR/lua" 0 0 0700
+fi
 
 wait_volume_key_or_timeout() {
   local timeout_seconds="$1"
