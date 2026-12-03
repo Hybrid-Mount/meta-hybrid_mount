@@ -14,6 +14,19 @@ const rows = computed(
   () =>
     [
       {
+        icon: "info",
+        label: t("status.installTitle"),
+        value: !sysStore.installState
+          ? t("info.unverified")
+          : !sysStore.installState.installed
+            ? t("status.installIncomplete")
+            : t(
+                sysStore.installState.compatible
+                  ? "status.compatible"
+                  : "status.incompatible",
+              ),
+      },
+      {
         icon: "file",
         label: t("info.binary"),
         value: state(sysStore.installState?.binary),

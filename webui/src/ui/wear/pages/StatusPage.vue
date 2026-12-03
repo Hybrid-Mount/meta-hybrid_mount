@@ -42,12 +42,16 @@ const errors = computed(() =>
     moduleScanError: moduleStore.loadError,
   }),
 );
+const installIssue = computed(() => {
+  const install = sysStore.installState;
+  if (!install) return "";
+  if (!install.installed) return t("status.installIncomplete");
+  return install.compatible ? "" : t("status.incompatible");
+});
 const status = computed(() => {
   if (errors.value.length) return "abnormal";
+  if (installIssue.value) return "abnormal";
   if (!sysStore.state || sysStore.state.timestamp <= 0) return "notReady";
-  if (!sysStore.installState?.installed || !sysStore.installState.compatible) {
-    return "abnormal";
-  }
   const failure = statusFailureSummary(
     sysStore.state,
     {
@@ -144,7 +148,8 @@ onMounted(refresh);
         "
       >
         <strong class="hm-hero-label">{{ t(`status.${status}`) }}</strong>
-        <span v-if="backend" class="hm-hero-backend">{{ backend }}</span>
+        <span v-if="installIssue" class="hm-hero-backend">{{ installIssue }}</span>
+        <span v-else-if="backend" class="hm-hero-backend">{{ backend }}</span>
         <span class="hm-hero-version">{{
           t("status.workingVersion", { version: sysStore.version })
         }}</span>

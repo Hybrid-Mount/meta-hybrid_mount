@@ -14,8 +14,10 @@ const value = ref(props.screen.value);
 const error = ref("");
 const form = useId();
 function save() {
-  error.value = props.screen.save(value.value.trim()) ?? "";
+  const committed = value.value.trim();
+  error.value = props.screen.save(committed) ?? "";
   if (error.value) return;
+  navigation.rememberFormValue(committed);
   navigation.back();
 }
 function edit(event: Event) {

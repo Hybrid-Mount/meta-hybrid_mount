@@ -67,6 +67,15 @@ export function provideWearNavigation(title: string) {
     entries.value = next;
   }
 
+  function rememberFormValue(value: string) {
+    const id = entries.value.at(-1)?.id;
+    if (!id) return;
+    const screen = screens.get(id);
+    if (screen?.route === "text" || screen?.route === "choice") {
+      screens.set(id, { ...screen, value });
+    }
+  }
+
   function back() {
     if (pending.value || entries.value.length === 1) return;
     pending.value = true;
@@ -97,7 +106,15 @@ export function provideWearNavigation(title: string) {
 
   window.addEventListener("popstate", pop);
   onBeforeUnmount(() => window.removeEventListener("popstate", pop));
-  const navigation = { entries, screens, pending, open, back, replace };
+  const navigation = {
+    entries,
+    screens,
+    pending,
+    open,
+    back,
+    replace,
+    rememberFormValue,
+  };
   provide(navigationKey, navigation);
   return navigation;
 }

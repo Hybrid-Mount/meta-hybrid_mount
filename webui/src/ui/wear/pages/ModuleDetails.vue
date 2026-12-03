@@ -17,6 +17,7 @@ import { useRuntimeModule } from "../../../lib/useRuntimeModule";
 import ManagerRow from "../components/ManagerRow.vue";
 import ManagerIcon from "../components/ManagerIcon.vue";
 import WearPage from "../components/WearPage.vue";
+import CapabilityStatus from "../components/CapabilityStatus.vue";
 import { useWearNavigation, type WearScreen } from "../navigation";
 
 const props = defineProps<{ screen: Extract<WearScreen, { route: "module" }> }>();
@@ -38,6 +39,7 @@ const modeLabels = computed(() => ({
   ignore: t("config.modeIgnore"),
 }));
 function chooseMode() {
+  if (!sysStore.installState) return;
   navigation.open({
     route: "choice",
     title: t("config.moduleDefault"),
@@ -183,7 +185,7 @@ async function save() {
         ><ManagerRow
           icon="tune"
           actionable
-          :disabled="saving"
+          :disabled="saving || !sysStore.installState"
           :label="t('config.moduleDefault')"
           :detail="
             screen.draft.default_mode === null
@@ -192,6 +194,7 @@ async function save() {
           "
           @click="chooseMode"
       /></WearListItem>
+      <CapabilityStatus />
       <WearListItem
         v-for="(mode, path) in screen.draft.paths"
         :key="path"
@@ -199,10 +202,11 @@ async function save() {
         ><ManagerRow
           icon="file"
           actionable
-          :disabled="saving"
+          :disabled="saving || !sysStore.installState"
           :label="String(path)"
           :detail="modeLabels[mode]"
           @click="
+            sysStore.installState &&
             navigation.open({
               route: 'path',
               title: t('config.rulesTitle'),

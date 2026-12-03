@@ -16,6 +16,7 @@ import ManagerRow from "../components/ManagerRow.vue";
 import ManagerIcon from "../components/ManagerIcon.vue";
 import WearPage from "../components/WearPage.vue";
 import LoadFailurePage from "../components/LoadFailurePage.vue";
+import CapabilityStatus from "../components/CapabilityStatus.vue";
 import { useWearNavigation } from "../navigation";
 
 const { t } = useI18n();
@@ -35,6 +36,7 @@ function update(patch: Partial<AppConfig>) {
   configStore.setConfig({ ...configStore.config, ...patch });
 }
 function mode() {
+  if (!sysStore.installState) return;
   navigation.open({
     route: "choice",
     title: t("config.defaultMode"),
@@ -120,11 +122,12 @@ onMounted(() =>
       ><ManagerRow
         icon="storage"
         actionable
-        :disabled="busy || !configStore.hasLoaded"
+        :disabled="busy || !sysStore.installState"
         :label="t('config.defaultMode')"
         :detail="modeLabels[configStore.config.default_mode]"
         @click="mode"
     /></WearListItem>
+    <CapabilityStatus />
     <WearListItem class="hm-supporting-text"
       ><WearText role="bodySmall">{{ t("config.applyHint") }}</WearText></WearListItem
     >

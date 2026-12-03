@@ -10,8 +10,11 @@ const props = defineProps<{ screen: Extract<WearScreen, { route: "choice" }> }>(
 const selected = ref<string | number | undefined>(props.screen.value);
 const navigation = useWearNavigation();
 function choose(value: string | number | undefined) {
-  selected.value = value;
-  props.screen.options.find((option) => option.value === value)!.select();
+  const option = props.screen.options.find((option) => option.value === value);
+  if (!option) return;
+  option.select();
+  selected.value = option.value;
+  navigation.rememberFormValue(option.value);
   navigation.back();
 }
 </script>

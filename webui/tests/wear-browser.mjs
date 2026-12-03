@@ -8,6 +8,32 @@ process.env.WEBUI_FLAVOR = "wear";
 const server = await createServer({
   server: { host: "127.0.0.1", port: 0 },
   logLevel: "error",
+  plugins: [
+    {
+      name: "wear-browser-install-state-fixture",
+      enforce: "post",
+      transform(source, id) {
+        if (!id.endsWith("/src/lib/api.mock.ts")) return;
+        return (
+          source +
+          `
+;const originalWearTestInstallState = MockAPI.getInstallState;
+MockAPI.getInstallState = async () => {
+  while (window.wearTestInstall === "pending") {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  const setting = window.wearTestInstall;
+  if (setting === "failure") throw new Error("install state unavailable");
+  const state = await originalWearTestInstallState();
+  if (setting === "unsupported") return { ...state, vfs_supported: false };
+  if (setting === "incomplete") return { ...state, installed: false };
+  if (setting === "incompatible") return { ...state, compatible: false };
+  return state;
+};`
+        );
+      },
+    },
+  ],
 });
 await server.listen();
 const origin = server.resolvedUrls.local[0].replace(/\/$/, "");
@@ -20,7 +46,13 @@ async function center(locator) {
   await locator.page().waitForTimeout(100);
 }
 
-async function setup(diameter, scale, locale = "en-US", reducedMotion = "no-preference") {
+async function setup(
+  diameter,
+  scale,
+  locale = "en-US",
+  reducedMotion = "no-preference",
+  install,
+) {
   const page = await browser.newPage({
     viewport: { width: diameter, height: diameter },
     deviceScaleFactor: 2,
@@ -32,13 +64,14 @@ async function setup(diameter, scale, locale = "en-US", reducedMotion = "no-pref
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(
-    ({ scale, locale }) => {
+    ({ scale, locale, install }) => {
+      window.wearTestInstall = install;
       localStorage.setItem("locale", locale);
       window.wearWebUi = {
         getEnvironment: () => JSON.stringify({ version: 1, scale, round: true }),
       };
     },
-    { scale, locale },
+    { scale, locale, install },
   );
   await page.route("https://mui.kernelsu.org/**", (route) =>
     route.fulfill({
@@ -57,8 +90,12 @@ async function setup(diameter, scale, locale = "en-US", reducedMotion = "no-pref
   );
   await page.goto(`${origin}/__host-model`);
   const frame = page.frames().find((item) => item.parentFrame());
-  await frame.locator(".hm-wear-hero").first().waitFor();
-  await frame.waitForFunction(() => !document.querySelector(".hm-wear-loading"));
+  if (install === "pending" || install === "failure") {
+    await frame.locator(".wear-pager").waitFor();
+  } else {
+    await frame.locator(".hm-wear-hero").first().waitFor();
+    await frame.waitForFunction(() => !document.querySelector(".hm-wear-loading"));
+  }
   return { page, frame, errors };
 }
 
@@ -138,6 +175,145 @@ async function historyGesture(page, row, gesture) {
   await page.waitForTimeout(300);
 }
 try {
+  for (const [install, reason, locale, installTitle] of [
+    [
+      "incomplete",
+      "The installation environment is incomplete",
+      "en-US",
+      "Install State",
+    ],
+    ["incompatible", "不兼容", "zh-CN", "安装状态"],
+  ]) {
+    const { page, frame, errors } = await setup(192, 0.6, locale, "reduce", install);
+    await frame.evaluate(async () => {
+      const { MockAPI } = await import("/src/lib/api.mock.ts");
+      const { sysStore } = await import("/src/lib/stores/sysStore.ts");
+      const getStatus = MockAPI.getStatus;
+      MockAPI.getStatus = async () => ({
+        ...(await getStatus()),
+        mount_error_modules: [],
+        mount_error_reasons: {},
+      });
+      await sysStore.loadStatus();
+    });
+    const hero = frame.locator(".hm-wear-hero");
+    assert.equal(await hero.getAttribute("data-status"), "abnormal");
+    assert.equal(await hero.evaluate((card) => card.tagName), "ARTICLE");
+    await hero.getByText(reason, { exact: true }).waitFor();
+    await selectPage(frame, page, 3);
+    const installButton = frame.getByRole("button", {
+      name: new RegExp("^" + installTitle),
+    });
+    await center(installButton);
+    await installButton.click();
+    await frame.getByRole("heading", { name: installTitle, exact: true }).waitFor();
+    await frame
+      .locator('.wear-navigation-entry[data-active="true"] .hm-manager-text-content')
+      .filter({ hasText: reason })
+      .waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log(
+    "PASS installation issues are explained in both the hero and install details",
+  );
+
+  {
+    const { page, frame, errors } = await setup(192, 0.6, "en-US", "reduce", "pending");
+    const globalMode = frame.getByRole("button", { name: /^Default Backend / });
+    await selectPage(frame, page, 1);
+    await globalMode.waitFor();
+    assert.equal(await globalMode.isDisabled(), true);
+    await selectPage(frame, page, 2);
+    const module = frame.getByRole("button", { name: /^Hosts Redirect/ });
+    await center(module);
+    await module.click();
+    const moduleMode = frame.getByRole("button", { name: /^Module default / });
+    await moduleMode.waitFor();
+    assert.equal(await moduleMode.isDisabled(), true);
+    await frame.evaluate(() => {
+      window.wearTestInstall = "supported";
+    });
+    await center(moduleMode);
+    await moduleMode.click();
+    await frame.getByRole("radio", { name: "VFS", exact: true }).waitFor();
+    await click(frame, "Back");
+    await click(frame, "Back");
+    await selectPage(frame, page, 1);
+    await center(globalMode);
+    await globalMode.click();
+    await frame.getByRole("radio", { name: "VFS", exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+
+  {
+    const { page, frame, errors } = await setup(192, 0.6, "en-US", "reduce", "failure");
+    await selectPage(frame, page, 1);
+    const globalMode = frame.getByRole("button", { name: /^Default Backend / });
+    await globalMode.waitFor();
+    assert.equal(await globalMode.isDisabled(), true);
+    const retry = frame.getByRole("button", {
+      name: /^Retry Couldn't read system status/,
+    });
+    await frame.evaluate(() => {
+      window.wearTestInstall = "unsupported";
+    });
+    await center(retry);
+    await retry.click();
+    await center(globalMode);
+    await globalMode.click();
+    await frame.getByRole("radio", { name: "Magic Mount", exact: true }).waitFor();
+    assert.equal(await frame.getByRole("radio", { name: "VFS", exact: true }).count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log(
+    "PASS backend choices wait for install capabilities and recover after retry",
+  );
+
+  {
+    const { page, frame, errors } = await setup(192, 0.6, "en-US", "reduce");
+    await selectPage(frame, page, 1);
+    await click(frame, "Default Backend OverlayFS");
+    await frame.getByRole("radio", { name: "Magic Mount", exact: true }).click();
+    await frame
+      .getByRole("button", { name: "Default Backend Magic Mount", exact: true })
+      .waitFor();
+    await settled(frame);
+    await frame.evaluate(() => history.forward());
+    const selected = frame.getByRole("radio", { name: "Magic Mount", exact: true });
+    await selected.waitFor();
+    assert.equal(await selected.isChecked(), true);
+    await click(frame, "Back");
+    await settled(frame);
+    await click(frame, "Mount Settings");
+    await click(frame, "Module Directory /data/adb/modules");
+    const editor = frame.getByRole("textbox", { name: "Module Directory" });
+    await editor.fill("  /data/adb/forward-test  ");
+    await click(frame, "Confirm");
+    await frame
+      .getByRole("button", {
+        name: "Module Directory /data/adb/forward-test",
+        exact: true,
+      })
+      .waitFor();
+    await settled(frame);
+    await frame.evaluate(() => history.forward());
+    await editor.waitFor();
+    assert.equal(await editor.inputValue(), "/data/adb/forward-test");
+    await editor.fill("/data/adb/uncommitted");
+    await click(frame, "Back");
+    await settled(frame);
+    await frame.evaluate(() => history.forward());
+    await editor.waitFor();
+    assert.equal(await editor.inputValue(), "/data/adb/forward-test");
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log(
+    "PASS Forward restores committed text and radio values, not canceled edits",
+  );
   {
     const { page, frame, errors } = await setup(240, 0.6);
     await selectPage(frame, page, 2);
