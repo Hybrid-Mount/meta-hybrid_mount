@@ -67,7 +67,9 @@ async function setup(
     ({ scale, locale, install }) => {
       window.wearTestInstall = install;
       localStorage.setItem("locale", locale);
+      window.wearRotaryResets = 0;
       window.wearWebUi = {
+        resetRotaryTarget: () => window.wearRotaryResets++,
         getEnvironment: () => JSON.stringify({ version: 1, scale, round: true }),
       };
     },
@@ -1011,12 +1013,15 @@ try {
     const scroll = await frame
       .locator('.wear-pane[data-active="true"] .wear-list-viewport')
       .evaluate((element) => element.scrollTop);
+    const resets = await frame.evaluate(() => window.wearRotaryResets);
     await reboot.click();
     await dialog.waitFor();
+    assert.equal(await frame.evaluate(() => window.wearRotaryResets), resets + 1);
     assert.equal(await dialog.evaluate((element) => element.matches(":modal")), true);
     assert.equal(await frame.locator(".wear-navigation-entry").count(), 1);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
+    assert.equal(await frame.evaluate(() => window.wearRotaryResets), resets + 2);
     assert.equal(
       await reboot.evaluate((element) => document.activeElement === element),
       true,
@@ -1045,103 +1050,85 @@ try {
   {
     const { page, frame, errors } = await setup(240, 0.6);
     await click(frame, "System Details");
-    await frame
-      .locator(".wear-navigation-transition-enter-active")
-      .waitFor({ state: "detached" });
-    await frame.evaluate(() =>
-      window.dispatchEvent(
-        new CustomEvent("wear-back-gesture", {
-          detail: { phase: "progress", progress: 0.5, edge: 0 },
-        }),
-      ),
-    );
-    const preview = await frame.locator(".wear-navigation").evaluate((element) => {
-      const current = element.querySelector(
-        ':scope > .wear-navigation-entry[data-active="true"]',
-      );
-      const previous = element.querySelector(
-        ':scope > .wear-navigation-entry[data-background="true"]',
-      );
+    await settled(frame);
+    const resets = await frame.evaluate(() => window.wearRotaryResets);
+    const preview = await frame.locator(".wear-navigation").evaluate(async (element) => {
+      const current = element.querySelector(':scope > [data-active="true"]');
+      for (const phase of ["progress", "cancel", "commit"]) {
+        window.dispatchEvent(
+          new CustomEvent("wear-back-gesture", {
+            detail: { phase, progress: 0.5, edge: 0 },
+          }),
+        );
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const transform = new DOMMatrix(getComputedStyle(current).transform);
       return {
-        shift: new DOMMatrix(getComputedStyle(current).transform).m41,
-        opacity: Number(getComputedStyle(previous).opacity),
+        shift: transform.m41,
+        scale: transform.m11,
         depth: history.state.entries.length,
       };
     });
-    assert.ok(preview.shift > 100);
-    assert.ok(preview.opacity > 0.6);
+    assert.ok(Math.abs(preview.shift) < 1);
+    assert.ok(Math.abs(preview.scale - 1) < 0.01);
     assert.equal(preview.depth, 2);
-    await page.screenshot({ path: join(output, "predictive-back-progress.png") });
-    await frame.evaluate(() =>
-      window.dispatchEvent(
-        new CustomEvent("wear-back-gesture", {
-          detail: { phase: "cancel", progress: 0, edge: 0 },
-        }),
-      ),
-    );
-    await page.waitForTimeout(400);
-    assert.equal(await frame.evaluate(() => history.state.entries.length), 2);
-    assert.equal(
-      await frame
-        .locator('.wear-navigation-entry[data-active="true"]')
-        .evaluate((element) => getComputedStyle(element).transform),
-      "none",
-    );
-    const completedFrames = await frame.evaluate(
-      () =>
-        new Promise((resolve) => {
-          const outgoing = document.querySelector(
-            '.wear-navigation > [data-active="true"]',
-          );
-          const incoming = document.querySelector(
-            '.wear-navigation > [data-background="true"]',
-          );
-          const samples = [];
-          const start = performance.now();
-          function sample() {
-            if (history.state.entries.length === 1) {
-              samples.push({
-                outgoingVisible:
-                  outgoing.isConnected &&
-                  getComputedStyle(outgoing).visibility === "visible",
-                incomingShift: new DOMMatrix(getComputedStyle(incoming).transform).m41,
-              });
-            }
-            if (performance.now() - start < 450) {
-              requestAnimationFrame(sample);
-              return;
-            }
-            resolve(samples);
-          }
-          requestAnimationFrame(sample);
-          window.dispatchEvent(
-            new CustomEvent("wear-back-gesture", {
-              detail: { phase: "progress", progress: 0.7, edge: 0 },
-            }),
-          );
-          window.dispatchEvent(
-            new CustomEvent("wear-back-gesture", {
-              detail: { phase: "commit", progress: 0, edge: 0 },
-            }),
-          );
-          history.back();
-        }),
-    );
-    assert.ok(completedFrames.length > 0);
-    assert.ok(
-      completedFrames.every(
-        (sample) => !sample.outgoingVisible && sample.incomingShift === 0,
-      ),
-    );
-    await frame.getByRole("heading", { name: "Hybrid Mount", exact: true }).waitFor();
+    await frame.evaluate(() => history.back());
+    await settled(frame);
     assert.equal(await frame.evaluate(() => history.state.entries.length), 1);
+    assert.equal(await frame.evaluate(() => window.wearRotaryResets), resets + 1);
+    await selectPage(frame, page, 1);
+    assert.equal(await frame.evaluate(() => window.wearRotaryResets), resets + 2);
+    const pane = frame.locator('.wear-pane[data-wear-page-index="2"]');
+    const style = await pane.evaluate((e) => ({
+      scale: new DOMMatrix(getComputedStyle(e).transform).m11,
+      scrim: getComputedStyle(e, "::after").content,
+    }));
+    assert.deepEqual(style, { scale: 1, scrim: "none" });
+    await selectPage(frame, page, 2);
+    const viewport = frame.locator('.wear-pane[data-active="true"] .wear-list-viewport');
+    await frame.evaluate(async () => {
+      const { API } = await import("/src/lib/api.ts");
+      const { moduleStore } = await import("/src/lib/stores/moduleStore.ts");
+      const sample = (await API.scanModules()).find(
+        (module) => module.id === "hosts-redirect",
+      );
+      API.scanModules = async () =>
+        Array.from({ length: 120 }, (_, i) => ({
+          ...sample,
+          id: "test-module-" + i,
+          name: "Test Module " + String(i).padStart(3, "0"),
+        }));
+      await moduleStore.loadModules();
+    });
+    const module = (name) =>
+      frame.getByRole("button", { name: new RegExp("^Test Module " + name) });
+    await module("000").waitFor();
+    const rowStyle = (locator) =>
+      locator
+        .locator(".wear-button-icon")
+        .evaluate((e) => getComputedStyle(e).backgroundColor);
     assert.equal(
-      await frame.locator(".wear-navigation").getAttribute("data-native-backing"),
-      "false",
+      await rowStyle(frame.getByRole("button", { name: "Search modules", exact: true })),
+      "rgba(0, 0, 0, 0)",
     );
+    assert.notEqual(await rowStyle(module("000")), "rgba(0, 0, 0, 0)");
+    assert.ok((await viewport.locator(".wear-virtual-row").count()) < 24);
+    await viewport.evaluate((e) => {
+      e.scrollTop = e.scrollHeight;
+    });
+    await module("119").waitFor();
+    assert.ok((await viewport.locator(".wear-virtual-row").count()) < 24);
+    await center(module("119"));
+    await module("119").click();
+    await frame.getByRole("heading", { name: "Test Module 119" }).waitFor();
+    await frame.evaluate(() => history.back());
+    await settled(frame);
+    await module("119").waitFor();
     assert.deepEqual(errors, []);
     await page.close();
-    console.log("PASS native predictive progress, cancellation and single history pop");
+    console.log(
+      "PASS ordinary Back, rotary resets, light pager and bounded module rendering",
+    );
   }
 
   const { page, frame, errors } = await setup(240, 0.6);
@@ -1156,7 +1143,16 @@ try {
   await click(frame, "Load");
   await frame.getByRole("button", { name: "Unload", exact: true }).waitFor();
   await click(frame, "Add path rule");
-  await frame.getByRole("textbox").fill("/system/etc/wear-test");
+  const editor = frame.getByRole("textbox");
+  assert.equal(await editor.inputValue(), "");
+  await click(frame, "Confirm");
+  await frame
+    .getByRole("alert")
+    .filter({ hasText: "Enter a relative file path" })
+    .waitFor();
+  assert.equal(await editor.getAttribute("aria-invalid"), "true");
+  assert.equal(await editor.evaluate((e) => e.form.noValidate), true);
+  await editor.fill("/system/etc/wear-test");
   await click(frame, "Confirm");
   await click(frame, "system/etc/wear-test OverlayFS");
   await page.waitForTimeout(400);

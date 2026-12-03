@@ -68,6 +68,7 @@ function addPath() {
     title: t("config.addPathRule"),
     value: "",
     placeholder: t("config.pathPlaceholder"),
+    requiredMessage: t("wear.pathRequired"),
     save: (value) => {
       const path = value.replace(/^\/+/, "");
       if (!path) return t("wear.pathRequired");

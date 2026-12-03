@@ -220,6 +220,7 @@
     "deleteHistory": "删除",
     "historyActions": "历史记录操作",
     "closeActions": "关闭操作",
+    "fieldRequired": "请填写此字段",
     "pathRequired": "请输入相对文件路径",
     "confirm": "确认",
     "telegram": "Telegram",

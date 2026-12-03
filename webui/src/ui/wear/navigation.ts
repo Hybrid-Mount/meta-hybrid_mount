@@ -37,6 +37,7 @@ export type WearScreen = { title: string } & (
       value: string;
       placeholder?: string;
       required?: boolean;
+      requiredMessage?: string;
       save: (value: string) => string | void;
     }
   | { route: "confirm"; body: string; confirmLabel: string; confirm: () => void }

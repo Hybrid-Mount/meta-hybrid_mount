@@ -15,7 +15,10 @@ const error = ref("");
 const form = useId();
 function save() {
   const committed = value.value.trim();
-  error.value = props.screen.save(committed) ?? "";
+  error.value =
+    !committed && props.screen.required !== false
+      ? (props.screen.requiredMessage ?? t("wear.fieldRequired"))
+      : (props.screen.save(committed) ?? "");
   if (error.value) return;
   navigation.rememberFormValue(committed);
   navigation.back();
@@ -35,7 +38,7 @@ function submit(event: KeyboardEvent) {
 <template>
   <WearPage :title="screen.title" back>
     <WearListItem effect="none">
-      <form :id="form" @submit.prevent="save">
+      <form :id="form" novalidate @submit.prevent="save">
         <textarea
           :value="value"
           class="hm-wear-input hm-text-input"
@@ -43,6 +46,8 @@ function submit(event: KeyboardEvent) {
           :aria-label="screen.title"
           :placeholder="screen.placeholder"
           :required="screen.required !== false"
+          :aria-invalid="!!error"
+          :aria-describedby="error ? `${form}-error` : undefined"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -53,7 +58,9 @@ function submit(event: KeyboardEvent) {
       </form>
     </WearListItem>
     <WearListItem v-if="error" effect="surface"
-      ><WearAlert tone="error" role="alert">{{ error }}</WearAlert></WearListItem
+      ><WearAlert :id="`${form}-error`" tone="error" role="alert">{{
+        error
+      }}</WearAlert></WearListItem
     >
     <template #edge
       ><WearEdgeButton type="submit" :form="form" :aria-label="t('wear.confirm')"

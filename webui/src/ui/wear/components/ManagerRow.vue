@@ -25,6 +25,7 @@ withDefaults(
     :variant="tone === 'tonal' ? 'tonal' : 'filled'"
     :tone="tone === 'primary' ? 'primary' : 'tonal'"
     :data-tone="tone"
+    :data-icon="icon"
     :disabled="disabled"
   >
     <template #icon

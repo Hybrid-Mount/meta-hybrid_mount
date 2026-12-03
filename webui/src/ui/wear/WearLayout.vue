@@ -43,11 +43,10 @@ function confirm() {
   confirmation.value.confirm();
 }
 const host = useWearHost();
-const backStyle = computed(() => ({
-  "--hm-back-progress": host.backProgress.value ?? 0,
-  "--hm-back-direction": host.backDirection.value,
-}));
 const page = ref(0);
+watch([page, () => navigation.entries.value.at(-1)?.id], host.resetRotaryTarget, {
+  flush: "sync",
+});
 const pages = computed(() =>
   ["status", "config", "modules", "info"].map((id) => ({ id, label: t(`tabs.${id}`) })),
 );
@@ -118,9 +117,6 @@ onBeforeUnmount(() => {
           scroll-away
       /></template>
       <WearNavigation
-        :data-native-backing="!confirmation && host.backProgress.value !== null"
-        :data-native-back-completed="host.backCompleted.value"
-        :style="backStyle"
         :model-value="pageEntries"
         :back-label="t('wear.back')"
         :swipe-enabled="!host.nativeBack"
@@ -149,9 +145,6 @@ onBeforeUnmount(() => {
         class="hm-confirm-dialog"
         role="alertdialog"
         aria-modal="true"
-        :data-native-backing="host.backProgress.value !== null"
-        :data-native-back-completed="host.backCompleted.value"
-        :style="backStyle"
         :model-value="!!confirmation"
         :title="dialogContent?.title"
         :confirm-label="dialogContent?.confirmLabel"

@@ -82,6 +82,7 @@ const filterLabel = computed(() => {
   if (search.filters.mode === "all") return t("modules.filterAll");
   return modeLabels.value[search.filters.mode];
 });
+const moduleKey = (module: Module) => module.id;
 function open(module: Module) {
   if (props.screen) {
     props.screen.openModule(module);
@@ -135,30 +136,34 @@ onMounted(() =>
     :back="!!screen"
     :loading="loading"
     :loading-label="t('modules.scanning')"
+    :items="filtered"
+    :item-key="moduleKey"
   >
-    <WearListItem effect="surface"
-      ><ManagerRow
-        icon="search"
-        actionable
-        :class="{ 'hm-search-action': !!screen }"
-        :label="screen ? search.query : t('wear.searchModules')"
-        :detail="
-          screen
-            ? undefined
-            : [filterLabel, t('status.moduleCount', { count: filtered.length })].join(
-                ' · ',
-              )
-        "
-        :aria-label="screen ? search.query : t('wear.searchModules')"
-        @click="editSearch"
-    /></WearListItem>
-    <WearListItem v-if="moduleStore.loadError" effect="surface"
-      ><WearAlert tone="error"
-        >{{ t("modules.scanError")
-        }}<span class="hm-wear-line">{{ moduleStore.loadError }}</span></WearAlert
-      ></WearListItem
-    >
-    <WearListItem v-for="module in filtered" :key="module.id" effect="surface">
+    <template #before-items>
+      <WearListItem effect="surface"
+        ><ManagerRow
+          icon="search"
+          actionable
+          :class="{ 'hm-search-action': !!screen }"
+          :label="screen ? search.query : t('wear.searchModules')"
+          :detail="
+            screen
+              ? undefined
+              : [filterLabel, t('status.moduleCount', { count: filtered.length })].join(
+                  ' · ',
+                )
+          "
+          :aria-label="screen ? search.query : t('wear.searchModules')"
+          @click="editSearch"
+      /></WearListItem>
+      <WearListItem v-if="moduleStore.loadError" effect="surface"
+        ><WearAlert tone="error"
+          >{{ t("modules.scanError")
+          }}<span class="hm-wear-line">{{ moduleStore.loadError }}</span></WearAlert
+        ></WearListItem
+      >
+    </template>
+    <template #item="{ item: module }">
       <ManagerRow
         icon="module"
         large-icon
@@ -191,7 +196,7 @@ onMounted(() =>
           />
         </template>
       </ManagerRow>
-    </WearListItem>
+    </template>
     <WearListItem v-if="!loading && !moduleStore.loadError && !filtered.length"
       ><div v-if="screen" class="hm-search-empty">
         <ManagerIcon name="searchOff" />

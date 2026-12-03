@@ -220,6 +220,7 @@
     "deleteHistory": "Delete",
     "historyActions": "History actions",
     "closeActions": "Close actions",
+    "fieldRequired": "This field is required",
     "pathRequired": "Enter a relative file path",
     "confirm": "Confirm",
     "telegram": "Telegram",
