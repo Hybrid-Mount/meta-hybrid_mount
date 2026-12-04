@@ -1,335 +1,764 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-.wear-root {
+html.wear-active,
+.wear-active body {
   height: 100%;
-  background: var(--md-sys-color-background);
-  color: var(--md-sys-color-on-background);
+  overflow: hidden;
+  background: var(--background, #000);
+}
+
+.wear-active #app {
+  height: 100dvh;
+}
+
+.hm-wear-fill {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.hm-wear-line {
+  display: block;
+  margin-block-start: calc(4 * var(--wear-unit));
+}
+
+.hm-wear-pre {
+  white-space: pre-wrap;
+}
+
+.hm-wear-path {
+  display: block;
+  font-family: inherit;
+  font-size: var(--wear-type-body-small-size);
+  font-weight: var(--wear-type-body-small-weight);
   overflow-wrap: anywhere;
-  --wear-gutter: clamp(14px, 10vw, 28px);
+  padding: calc(8 * var(--wear-unit));
 }
 
-.md3-active .wear-root .wear-scroll {
-  gap: 10px;
-  max-width: 320px;
-  padding: max(30px, 17vh) var(--wear-gutter);
-  overflow-x: hidden;
+.hm-wear-error {
+  color: var(--wear-color-error);
 }
 
-.wear-scroll > * {
-  flex-shrink: 0;
-  min-width: 0;
+.hm-wear-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
 }
 
-.wear-page,
-.wear-page > .page {
-  display: contents;
+.hm-manager-screen[aria-busy="true"] > :not(.hm-wear-loading) {
+  visibility: hidden;
 }
 
-.wear-title,
-.wear-summary {
+.hm-manager-app:has(.hm-manager-screen[aria-busy="true"]:not([inert] *))
+  :is(.wear-time, .wear-page-indicator, .hm-wear-toast) {
+  visibility: hidden;
+}
+
+.hm-load-failure-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(12 * var(--wear-unit));
+  padding: calc(24 * var(--wear-unit)) calc(10 * var(--wear-unit))
+    calc(16 * var(--wear-unit));
   text-align: center;
+  color: var(--wear-color-on-surface-variant);
 }
 
-.wear-title {
+.hm-load-failure-content .hm-load-failure-icon {
+  width: calc(48 * var(--wear-unit));
+  height: calc(48 * var(--wear-unit));
+  color: var(--wear-color-error);
+}
+
+.hm-load-failure-title {
   margin: 0;
-  font-size: 17px;
-  line-height: 1.25;
+  color: var(--wear-color-error);
+}
+
+.hm-load-failure-detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hm-wear-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--wear-touch-target);
+  border: calc(1 * var(--wear-unit)) solid var(--wear-color-outline);
+  border-radius: var(--wear-radius-medium);
+  padding: calc(12 * var(--wear-unit));
+  color: var(--wear-color-on-surface);
+  background: var(--wear-color-surface-container);
+  font-family: inherit;
+  font-variation-settings: inherit;
+  font-optical-sizing: inherit;
+  font-size: var(--wear-type-body-medium-size);
+}
+
+.hm-wear-input:focus-visible {
+  outline: calc(2 * var(--wear-unit)) solid var(--wear-color-primary);
+  outline-offset: calc(-2 * var(--wear-unit));
+}
+
+.hm-text-input {
+  display: block;
+  resize: none;
+  block-size: clamp(
+    calc(48 * var(--wear-unit)),
+    calc((var(--wear-screen-diameter) - 160) * var(--wear-unit)),
+    calc(96 * var(--wear-unit))
+  );
+  overflow-wrap: anywhere;
+}
+
+.hm-search-form {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--wear-unit));
+}
+
+.hm-search-form .hm-wear-input {
+  flex: 1;
+  min-width: 0;
+  height: calc(52 * var(--wear-unit));
+  border: 0;
+  border-radius: var(--wear-radius-large);
+  font-size: var(--wear-type-body-large-size);
+  font-weight: var(--wear-type-body-large-weight);
+  caret-color: var(--wear-color-primary);
+  text-overflow: ellipsis;
+}
+
+.hm-search-form .hm-wear-input::placeholder {
+  color: var(--wear-color-on-surface-variant);
+  opacity: 1;
+}
+
+.hm-search-form .hm-wear-input:focus-visible {
   outline: none;
 }
 
-.wear-summary {
-  display: grid;
-  gap: 3px;
-  padding: 4px 4px 8px;
-  font-size: 12px;
-  color: var(--md-sys-color-on-surface-variant);
+.hm-search-form .wear-button {
+  flex: none;
+  width: calc(52 * var(--wear-unit));
+  height: calc(52 * var(--wear-unit));
 }
 
-.wear-summary strong {
-  color: var(--md-sys-color-primary);
-  font-size: 15px;
-}
-
-.wear-menu {
-  display: grid;
-  gap: 6px;
-}
-
-.wear-button,
-.wear-home {
+.hm-search-empty {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  border: 0;
-  border-radius: 999px;
-  padding: 8px 12px;
-  color: var(--md-sys-color-on-surface);
-  background: var(--md-sys-color-surface-container-high);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
+  gap: calc(8 * var(--wear-unit));
+  padding-block: calc(16 * var(--wear-unit));
+  text-align: center;
 }
 
-.wear-button svg,
-.wear-home svg {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
+.hm-search-empty > .hm-manager-icon {
+  width: calc(32 * var(--wear-unit));
+  height: calc(32 * var(--wear-unit));
 }
 
-.wear-home {
-  width: 48px;
-  align-self: center;
+.hm-manager-app .hm-manager-row.hm-search-action .wear-button-icon {
+  width: calc(24 * var(--wear-unit));
+  height: calc(24 * var(--wear-unit));
+  padding: 0;
+  background: transparent;
+  color: inherit;
 }
 
-.wear-button:active,
-.wear-home:active {
-  background: var(--md-sys-color-surface-container-highest);
+.hm-search-history-row {
+  touch-action: pan-y;
+  user-select: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .wear-summary,
-  .wear-menu,
-  .wear-page > :not(.page),
-  .wear-page > .page > .dashboard-grid {
-    animation: wear-page-enter 180ms cubic-bezier(0.2, 0.75, 0.3, 1);
-  }
-
-  .wear-button,
-  .wear-home {
-    transition:
-      scale 110ms ease-out,
-      background-color 110ms ease-out;
-  }
-
-  .wear-button:active,
-  .wear-home:active {
-    scale: 0.96;
-  }
+.hm-search-history-row .wear-reveal-content {
+  padding-inline-end: 0;
 }
 
-@keyframes wear-page-enter {
-  from {
-    opacity: 0.65;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.hm-search-history-row .wear-reveal-access:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
 }
 
-.wear-root .wear-error {
-  color: var(--md-sys-color-on-error-container);
-  background: var(--md-sys-color-error-container);
+.hm-search-history-row .wear-reveal[data-open="true"] .wear-reveal-access {
+  pointer-events: auto;
 }
 
-.wear-root .wear-preview-toast {
-  bottom: 16vh;
-  justify-content: center;
-  max-width: min(250px, 72vw);
-  padding: 8px 12px;
+.hm-search-history-row .wear-reveal-primary > .hm-manager-icon {
+  width: calc(32 * var(--wear-unit));
+  height: calc(32 * var(--wear-unit));
+}
+
+.hm-wear-toast {
+  position: absolute;
+  z-index: 10;
+  inset-inline: 12%;
+  bottom: 18%;
+  border-radius: var(--wear-radius-large);
+  padding: calc(10 * var(--wear-unit));
+  color: var(--wear-color-on-primary-container);
+  background: var(--wear-color-primary-container);
+  font-size: var(--wear-type-body-small-size);
   text-align: center;
   pointer-events: none;
 }
 
-.wear-root .phone-style-field {
-  display: none;
+.hm-manager-app {
+  --wear-top-clearance: calc(
+    var(--wear-type-label-medium-size) * var(--wear-type-label-medium-line-height) + 26 *
+      var(--wear-unit)
+  );
+  --wear-side-clearance: calc(14 * var(--wear-unit));
+  --wear-gap: calc(6 * var(--wear-unit));
+  --wear-type-title: var(--wear-type-title-medium-size);
+  --wear-type-detail: var(--wear-type-label-small-size);
+  --wear-type-body: var(--wear-type-body-medium-size);
+  --wear-type-title-large-weight: 600;
+  --wear-type-title-medium-weight: 500;
+  --wear-type-title-small-weight: 500;
+  --wear-type-label-large-weight: 500;
+  --wear-type-label-medium-weight: 500;
+  --wear-type-label-small-weight: 400;
+  --wear-type-label-medium-tracking: 0;
+  --wear-type-label-small-tracking: 0;
+  --wear-type-body-large-weight: 400;
+  --wear-type-body-medium-weight: 400;
+  --wear-type-body-small-weight: 400;
 }
 
-.md3-active
-  .wear-root
-  :is(
-    .dashboard-grid,
-    .metrics-row,
-    .field-grid,
-    .rule-path-row,
-    .strategy-selector,
-    .error-banner__rows,
-    .contributors-list-vue
-  ) {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+.hm-manager-app .wear-frame[data-round="false"] {
+  --wear-top-clearance: calc(
+    var(--wear-type-label-medium-size) * var(--wear-type-label-medium-line-height) + 12 *
+      var(--wear-unit)
+  );
 }
 
-.wear-root
-  :is(
-    .hero-card,
-    .metric-card,
-    .mode-stats-card,
-    .info-card,
-    .config-card,
-    .contributors-section,
-    .project-header,
-    .rule-card
-  ) {
-  padding: 12px;
-  border-radius: 18px;
+.hm-module-details .wear-list-track {
+  padding-block-start: calc(var(--wear-top-clearance) + 12 * var(--wear-unit));
 }
 
-.wear-root .hero-card {
-  min-height: auto;
+.hm-manager-app .wear-pager:not([data-orientation="vertical"]) > .wear-pane {
+  transform: translate3d(var(--wear-page-shift, 0%), 0, 0);
+  clip-path: none;
 }
 
-.wear-root :is(.hero-value, .metric-value) {
-  font-size: 22px;
-  letter-spacing: normal;
+.hm-manager-app .wear-pane::after {
+  content: none;
 }
 
-.wear-root :is(.info-row, .setting-line, .runtime-actions, .error-banner) {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-}
-
-.wear-root .info-val {
-  max-width: none;
-  text-align: start;
-  white-space: normal;
-}
-
-.wear-root .card-header {
-  align-items: start;
-  gap: 6px;
-}
-
-.wear-root :is(.card-icon, .search-icon) {
-  display: none;
-}
-
-.wear-root .header-section {
-  position: static;
-  align-items: stretch;
-  flex-direction: column;
-  padding: 0;
-}
-
-.wear-root .search-bar {
-  height: auto;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.wear-root .search-input {
-  min-height: 48px;
-  padding: 8px;
-  box-sizing: border-box;
-  border-radius: 14px;
-  background: var(--md-sys-color-surface-container);
-}
-
-.wear-root .filter-select-field.compact {
-  width: 100%;
-  max-width: none;
-  flex: auto;
-}
-
-.wear-root .module-header {
+.hm-virtual-list-header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px;
+  gap: var(--wear-gap);
+  padding-block-end: var(--wear-gap);
 }
 
-.wear-root .module-header .mode-pill {
-  grid-column: 2;
-  justify-self: start;
-  white-space: normal;
+/* Fade over the viewport without rasterizing a mask for the scrolling content. */
+.hm-manager-app .wear-frame[data-round="true"] .wear-list-viewport {
+  z-index: 0;
+  mask-image: none;
 }
 
-.wear-root :is(.module-name, .select-value) {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.hm-manager-app .wear-frame[data-round="true"] .wear-list::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--wear-color-background) 5%,
+    transparent 13%,
+    transparent 85%,
+    var(--wear-color-background) 97%
+  );
 }
 
-.wear-root :is(.module-card, .module-details) {
-  padding: 8px;
-}
-
-.md3-active .wear-root .rule-toolbar > :first-child {
-  flex-basis: 100%;
-}
-
-.wear-root .rule-toolbar :is(md-outlined-text-field, md-filled-tonal-icon-button),
-.wear-root .select-options {
-  min-width: 0;
-  width: 100%;
-}
-
-.wear-root .select-options {
-  max-height: none;
-  overflow: visible;
-}
-
-.wear-root :is(.strategy-option, .select-trigger, .select-option, .runtime-action) {
-  min-height: 48px;
-  padding-inline: 8px;
-}
-
-.wear-root .bottom-actions-root {
-  position: static;
+.hm-manager-app .wear-list-header {
+  min-block-size: calc(48 * var(--wear-unit));
+  padding: calc(16 * var(--wear-unit)) calc(14 * var(--wear-unit))
+    calc(12 * var(--wear-unit));
+  font-size: calc(17 * var(--wear-unit) * var(--wear-font-scale));
+  line-height: calc(21 * var(--wear-unit) * var(--wear-font-scale));
+  font-weight: 500;
   justify-content: center;
-  padding: 0;
-  opacity: 1;
-  transform: none;
-}
-
-.wear-root .bottom-actions-root > .spacer {
-  display: none;
-}
-
-.wear-root .bottom-action-row {
-  flex-wrap: wrap;
-  justify-content: center;
-  pointer-events: auto;
-}
-
-.wear-root md-filled-tonal-icon-button {
-  min-width: 48px;
-  min-height: 48px;
-  --md-filled-tonal-icon-button-container-width: 48px;
-  --md-filled-tonal-icon-button-container-height: 48px;
-}
-
-.wear-root .bottom-action-row md-filled-tonal-icon-button {
-  flex-basis: 48px;
-}
-
-.wear-root md-dialog {
-  width: min(264px, calc(100% - 2 * var(--wear-gutter)));
-  min-width: 0;
-  min-height: 0;
-  max-width: none;
-  max-height: 82vh;
-  --md-dialog-container-shape: 20px;
-  --md-dialog-headline-size: 16px;
-  --md-dialog-headline-line-height: 20px;
-}
-
-.wear-root md-dialog > [slot="headline"] {
-  justify-content: center;
-  padding: 10px 12px 0;
   text-align: center;
 }
 
-.wear-root md-dialog > [slot="content"] {
-  padding: 8px 12px;
+.hm-manager-app .wear-list-header[data-subheader="true"] {
+  min-block-size: calc(26 * var(--wear-unit));
+  padding-block: calc(8 * var(--wear-unit)) calc(2 * var(--wear-unit));
+  font-size: var(--wear-type-label-small-size);
+  line-height: var(--wear-type-label-small-line-height);
+  color: var(--wear-color-on-surface-variant);
 }
 
-.wear-root md-dialog > [slot="actions"] {
-  flex-wrap: wrap;
+.hm-manager-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  flex: none;
+}
+
+.hm-directional-icon:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+.hm-manager-app .hm-manager-row .wear-surface-visual {
+  min-block-size: calc(52 * var(--wear-unit));
+  padding: calc(6 * var(--wear-unit)) calc(14 * var(--wear-unit));
+  gap: calc(6 * var(--wear-unit));
+  border: 0;
+  border-radius: var(--wear-radius-large);
+}
+
+.hm-manager-app .hm-manager-row :is(.wear-icon, .wear-surface-icon),
+.hm-manager-app .wear-card-metadata .wear-icon,
+.hm-manager-app .wear-selection-main > .wear-icon {
+  width: calc(34 * var(--wear-unit));
+  height: calc(34 * var(--wear-unit));
+  padding: calc(6 * var(--wear-unit));
+  border-radius: calc(10 * var(--wear-unit));
+  background: none;
+  color: inherit;
+}
+
+.hm-manager-app .hm-manager-row[data-icon="module"] :is(.wear-icon, .wear-surface-icon) {
+  background: var(--wear-color-secondary-container);
+  color: var(--wear-color-on-secondary-container);
+}
+
+.hm-manager-app .hm-manager-row .wear-surface-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.hm-manager-app .wear-surface-title {
+  font-size: var(--wear-type-label-medium-size);
+  line-height: var(--wear-type-label-medium-line-height);
+  font-weight: var(--wear-type-label-medium-weight);
+  letter-spacing: var(--wear-type-label-medium-tracking);
+}
+
+.hm-manager-app .wear-surface-detail {
+  font-size: var(--wear-type-label-small-size);
+  line-height: var(--wear-type-label-small-line-height);
+  font-weight: var(--wear-type-label-small-weight);
+  letter-spacing: var(--wear-type-label-small-tracking);
+  color: var(--wear-color-on-surface-variant);
+}
+
+.hm-manager-app .hm-manager-row[data-tone="primary"] .wear-surface-detail {
+  color: var(--wear-color-on-primary);
+}
+
+.hm-manager-app .hm-manager-row[data-tone="variant"] {
+  --wear-button-container: var(--wear-color-primary-container);
+  --wear-button-label: var(--wear-color-on-primary-container);
+  --wear-button-icon: var(--wear-color-on-primary-container);
+  --wear-button-detail: var(--wear-color-on-primary-container);
+  --wear-button-detail-opacity: 0.8;
+}
+
+.hm-manager-app .hm-manager-row[data-tone="error"] {
+  --wear-button-container: var(--wear-color-error-container);
+  --wear-button-label: var(--wear-color-on-error-container);
+  --wear-button-icon: var(--wear-color-on-error-container);
+  --wear-button-detail: var(--wear-color-on-error-container);
+}
+
+.hm-manager-app .hm-large-icon :is(.wear-icon, .wear-surface-icon) {
+  width: calc(40 * var(--wear-unit));
+  height: calc(40 * var(--wear-unit));
+  border-radius: calc(12 * var(--wear-unit));
+  padding: calc(8 * var(--wear-unit));
+}
+
+.hm-manager-app .hm-contributor-row .wear-button-icon:has(img) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.hm-contributor-row .wear-button-icon img {
+  object-fit: cover;
+}
+
+.hm-manager-app
+  .hm-manager-row[data-icon="module"][data-tone="variant"]
+  :is(.wear-icon, .wear-surface-icon) {
+  background: var(--wear-color-primary);
+  color: var(--wear-color-on-primary);
+}
+
+.hm-manager-app .hm-wear-line {
+  margin-block-start: 0;
+}
+.hm-manager-app .hm-group-start {
+  margin-block-start: calc(4 * var(--wear-unit));
+}
+.hm-supporting-text {
+  padding: calc(4 * var(--wear-unit)) calc(10 * var(--wear-unit));
+}
+.hm-supporting-text a {
+  color: var(--wear-color-primary);
+}
+
+.hm-manager-app .hm-wear-input {
+  border: 0;
+  border-radius: var(--wear-radius-large);
+  font-size: var(--wear-type-body-large-size);
+  line-height: var(--wear-type-body-large-line-height);
+  font-weight: var(--wear-type-body-large-weight);
+  letter-spacing: var(--wear-type-body-large-tracking);
+}
+
+.hm-manager-text {
+  position: relative;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+}
+.hm-manager-text-content {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--hm-text-lines);
+  overflow: hidden;
+}
+.hm-manager-text-probe,
+.hm-manager-text-run {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  width: 100%;
+}
+.hm-manager-text-run {
+  width: max-content;
+  white-space: nowrap;
+}
+.hm-manager-text[data-scrolling="true"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 calc(4 * var(--wear-unit)),
+    #000 calc(100% - 4 * var(--wear-unit)),
+    transparent
+  );
+}
+.hm-manager-text[data-scrolling="true"] .hm-manager-text-content {
+  display: block;
+  width: max-content;
+  white-space: nowrap;
+  animation: hm-marquee var(--hm-text-duration) linear 2s infinite alternate;
+}
+@keyframes hm-marquee {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+  85%,
+  100% {
+    transform: translateX(calc(-1 * var(--hm-text-direction, 1) * var(--hm-text-travel)));
+  }
+}
+.hm-manager-text:dir(rtl) {
+  --hm-text-direction: -1;
+}
+[aria-hidden="true"] .hm-manager-text-content {
+  animation-play-state: paused !important;
+}
+
+.hm-confirm-dialog .wear-dialog-icon {
+  color: var(--wear-color-error);
+}
+.hm-confirm-dialog .wear-alert-confirm {
+  --wear-button-container: var(--wear-color-error-container);
+  --wear-button-label: var(--wear-color-on-error-container);
+  --wear-button-icon: var(--wear-color-on-error-container);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-manager-text-content {
+    animation: none !important;
+  }
+}
+
+.hm-manager-app .hm-manager-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hm-manager-app .hm-manager-row .wear-surface-visual {
+  min-inline-size: 0;
+}
+
+.hm-manager-app .wear-card-face {
+  border-radius: calc(22 * var(--wear-unit));
+  gap: calc(6 * var(--wear-unit));
+}
+
+.hm-manager-app .wear-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--wear-unit));
+}
+
+.hm-manager-app .wear-card .wear-label {
+  font-size: var(--wear-type-label-medium-size);
+  line-height: var(--wear-type-label-medium-line-height);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.hm-card-detail,
+.hm-card-pair {
+  font-size: calc(12 * var(--wear-unit) * var(--wear-font-scale));
+  line-height: calc(17 * var(--wear-unit) * var(--wear-font-scale));
+}
+
+.hm-card-detail {
+  color: var(--wear-color-on-surface-variant);
+}
+
+.wear-frame[data-round="true"] .hm-status-screen .wear-list-track {
+  padding-block-start: calc(var(--wear-top-clearance) - 13 * var(--wear-unit));
+}
+
+.hm-manager-app .hm-status-screen .hm-page-heading .wear-list-header {
+  min-block-size: calc(22 * var(--wear-unit));
+  padding-block: 0;
+  font-size: var(--wear-type-title-small-size);
+  line-height: var(--wear-type-title-small-line-height);
+  font-weight: 600;
+}
+
+.wear-frame[data-round="true"] .hm-status-summary {
+  margin-inline: calc(-5 * var(--wear-unit));
+}
+
+.hm-wear-hero {
+  --hm-hero-mark-size: clamp(
+    calc(38 * var(--wear-unit)),
+    calc((var(--wear-screen-diameter) / 4 - 10) * var(--wear-unit)),
+    calc(50 * var(--wear-unit))
+  );
+}
+
+.hm-manager-app .hm-wear-hero .wear-card-face {
+  padding: calc(7 * var(--wear-unit)) calc(10 * var(--wear-unit));
+  padding-inline-end: calc(var(--hm-hero-mark-size) - 4 * var(--wear-unit));
+  border-radius: calc(20 * var(--wear-unit));
+}
+
+.hm-wear-hero[data-status="abnormal"] .wear-card-face {
+  background: var(--wear-color-error-container);
+  color: var(--wear-color-on-error-container);
+}
+
+button.hm-wear-hero:focus-visible .wear-card-face {
+  border-color: var(--wear-color-outline);
+}
+
+button.hm-wear-hero .wear-card-face::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(11 * var(--wear-unit));
+  inset-inline-end: calc(12 * var(--wear-unit));
+  inline-size: calc(6 * var(--wear-unit));
+  block-size: calc(6 * var(--wear-unit));
+  border-block-start: calc(2 * var(--wear-unit)) solid currentColor;
+  border-inline-end: calc(2 * var(--wear-unit)) solid currentColor;
+  transform: rotate(45deg);
+}
+
+button.hm-wear-hero:dir(rtl) .wear-card-face::after {
+  transform: rotate(-45deg);
+}
+
+.hm-manager-app .hm-wear-hero .wear-card-content {
+  gap: calc(2 * var(--wear-unit));
+}
+
+.hm-hero-label {
+  font-size: var(--wear-type-label-medium-size);
+  line-height: var(--wear-type-label-medium-line-height);
+  font-weight: 600;
+}
+
+.hm-hero-backend,
+.hm-hero-version {
+  font-size: calc(11 * var(--wear-unit) * var(--wear-font-scale));
+  line-height: var(--wear-type-label-small-line-height);
+}
+
+.hm-hero-version {
+  margin-block-start: calc(2 * var(--wear-unit));
+}
+
+.hm-hero-mark {
+  position: absolute;
+  inset-inline-end: calc(-7 * var(--wear-unit));
+  inset-block-end: calc(-9 * var(--wear-unit));
+  inline-size: var(--hm-hero-mark-size);
+  block-size: var(--hm-hero-mark-size);
+  color: var(--wear-color-on-surface-variant);
+}
+
+.hm-wear-hero[data-status="working"] .hm-hero-mark {
+  border: calc(3 * var(--wear-unit)) solid currentColor;
+  border-radius: 50%;
+  padding: calc(6 * var(--wear-unit));
+}
+
+.hm-wear-hero[data-status="abnormal"] :is(.wear-card-content, .hm-hero-mark) {
+  color: inherit;
+}
+
+.hm-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(82 * var(--wear-unit) * var(--wear-font-scale))), 1fr)
+  );
+  gap: calc(6 * var(--wear-unit));
+}
+
+.hm-manager-app .hm-metric-card .wear-card-face {
+  min-block-size: calc(36 * var(--wear-unit));
   justify-content: center;
-  gap: 0;
-  padding: 4px 8px 8px;
+  padding: calc(5 * var(--wear-unit)) calc(6 * var(--wear-unit));
+  border-radius: calc(13 * var(--wear-unit));
 }
 
-.wear-root md-dialog md-text-button {
-  min-height: 44px;
-  max-width: 100%;
+.hm-metric-card .hm-card-pair {
+  gap: calc(4 * var(--wear-unit));
+  color: var(--wear-color-on-surface);
+  font-size: calc(11 * var(--wear-unit) * var(--wear-font-scale));
+  line-height: var(--wear-type-label-small-line-height);
+}
+
+.hm-metric-card .hm-card-pair strong {
+  flex-shrink: 0;
+}
+
+.hm-card-pair {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: calc(8 * var(--wear-unit));
+}
+
+.hm-card-pair strong {
+  font-weight: 500;
+  text-align: end;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.hm-card-pair > span {
+  min-width: 0;
+}
+
+.hm-card-path {
+  overflow-wrap: anywhere;
+}
+
+.hm-distribution {
+  display: flex;
+  gap: calc(3 * var(--wear-unit));
+  height: calc(10 * var(--wear-unit));
+  border-radius: calc(6 * var(--wear-unit));
+  overflow: hidden;
+  background: var(--wear-color-surface-container-high);
+  margin-block-end: calc(5 * var(--wear-unit));
+}
+
+.hm-distribution > span {
+  flex-basis: 0;
+  background: var(--wear-color-primary);
+}
+
+.hm-distribution > [data-mode="magic"] {
+  background: var(--wear-color-tertiary);
+}
+
+.hm-distribution > [data-mode="vfs"] {
+  background: var(--wear-color-secondary);
+}
+
+.hm-stat-row + .hm-stat-row {
+  margin-block-start: calc(6 * var(--wear-unit));
+}
+
+.hm-manager-app .hm-config-card .wear-card-face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(4 * var(--wear-unit));
+  padding: calc(10 * var(--wear-unit)) calc(14 * var(--wear-unit));
+}
+
+.hm-config-card .wear-card-metadata {
+  grid-area: 1 / 2;
+}
+
+.hm-manager-app .hm-config-card .wear-card-metadata .wear-icon {
+  width: calc(30 * var(--wear-unit));
+  height: calc(30 * var(--wear-unit));
+  padding: calc(5 * var(--wear-unit));
+}
+
+.hm-config-card .wear-label {
+  grid-area: 1 / 1;
+}
+
+.hm-manager-app .hm-config-card .wear-card-content {
+  grid-column: 1 / -1;
+  gap: calc(4 * var(--wear-unit));
+}
+
+.hm-brand-mark {
+  display: flex;
+  justify-content: center;
+  --md-sys-color-primary: var(--wear-color-primary);
+  --md-sys-color-secondary: var(--wear-color-secondary);
+  --md-sys-color-tertiary: var(--wear-color-tertiary);
+  --md-sys-color-primary-container: var(--wear-color-primary-container);
+  --md-sys-color-surface-variant: var(--wear-color-surface-container-high);
+}
+
+.hm-brand-logo {
+  width: calc(80 * var(--wear-unit));
+  height: calc(80 * var(--wear-unit));
+}
+
+.hm-brand-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(2 * var(--wear-unit));
+  padding-inline: calc(6 * var(--wear-unit));
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.hm-brand-header strong.wear-text {
+  color: var(--wear-color-primary);
+  font-weight: 600;
+}
+
+.hm-brand-version {
+  color: var(--wear-color-secondary);
+}
+
+.hm-brand-device {
+  padding-block-start: calc(2 * var(--wear-unit));
+  color: var(--wear-color-on-surface-variant);
+  opacity: 0.8;
+}
+
+.hm-brand-logo .dynamic-logo * {
+  animation: none;
 }
