@@ -74,7 +74,7 @@ wait_volume_key_or_timeout() {
       return 0
     fi
     local key_event
-    key_event=$(timeout 0.5 getevent -l 2>/dev/null)
+    key_event=$(timeout 0.5 getevent -qlc 1 2>/dev/null)
     if echo "$key_event" | grep -q "KEY_VOLUMEUP"; then
       printf 'up\n'
       return 0
