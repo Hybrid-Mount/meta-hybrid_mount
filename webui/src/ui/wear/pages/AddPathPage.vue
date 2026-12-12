@@ -4,7 +4,6 @@ import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { WearListItem, WearEdgeButton, WearAlert } from "@hanhanawa/wear-m3e-vue";
 import { sysStore } from "../../../lib/stores/sysStore";
-import type { MountMode } from "../../../lib/types";
 import ManagerRow from "../components/ManagerRow.vue";
 import WearPage from "../components/WearPage.vue";
 import { modeLabels, useWearNavigation, type WearScreen } from "../navigation";
@@ -16,18 +15,18 @@ const { t } = useI18n();
 const navigation = useWearNavigation();
 const draft = props.screen.draft;
 const value = ref(props.screen.value);
-const mode = ref<MountMode>(draft.paths[props.screen.value] ?? "overlay");
+const pathForm = props.screen.form;
 
 function chooseMode() {
   navigation.open({
     route: "choice",
     title: t("config.mode"),
-    value: mode.value,
+    value: pathForm.mode,
     options: sysStore.mountModes.map((value) => ({
       value,
       label: t(modeLabels[value]),
       select: () => {
-        mode.value = value;
+        pathForm.mode = value;
       },
     })),
   });
@@ -40,7 +39,7 @@ function save() {
     error.value = t("wear.pathRequired");
     return;
   }
-  draft.paths[path] = mode.value;
+  draft.paths[path] = pathForm.mode;
   navigation.rememberFormValue(path);
   navigation.back();
 }
@@ -88,7 +87,7 @@ function submit(event: KeyboardEvent) {
         actionable
         icon="tune"
         :label="t('config.mode')"
-        :detail="t(modeLabels[mode])"
+        :detail="t(modeLabels[pathForm.mode])"
         @click="chooseMode"
       />
     </WearListItem>

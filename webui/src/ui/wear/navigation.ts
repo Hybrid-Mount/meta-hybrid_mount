@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { inject, onBeforeUnmount, provide, shallowRef, type InjectionKey } from "vue";
-import type { Module, ModuleRule } from "../../lib/types";
+import type { Module, ModuleRule, MountMode } from "../../lib/types";
 import type { ModuleFilter } from "../../lib/moduleFilter";
 
 export const modeLabels = {
@@ -39,7 +39,12 @@ export type WearScreen = { title: string } & (
       openModule: (module: Module) => void;
     }
   | { route: "paths"; draft: ModuleRule }
-  | { route: "add-path"; draft: ModuleRule; value: string }
+  | {
+      route: "add-path";
+      draft: ModuleRule;
+      value: string;
+      form: { mode: MountMode };
+    }
   | { route: "contributors" }
   | { route: "install-status" }
   | {

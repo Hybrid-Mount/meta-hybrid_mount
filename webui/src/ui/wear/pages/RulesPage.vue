@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
+import { reactive } from "vue";
 import { useI18n } from "vue-i18n";
 import { WearEdgeButton, WearListItem } from "@hanhanawa/wear-m3e-vue";
 import ManagerRow from "../components/ManagerRow.vue";
@@ -47,6 +48,7 @@ const navigation = useWearNavigation();
           navigation.open({
             route: 'add-path',
             value: '',
+            form: reactive({ mode: 'overlay' }),
             title: t('config.addPathRule'),
             draft: screen.draft,
           })
