@@ -123,7 +123,7 @@ onMounted(() =>
   Promise.all([
     sysStore.ensureStatusLoaded(),
     moduleStore.ensureModulesLoaded(),
-    runtimeStore.loadRuntimeStatus(),
+    props.screen ? undefined : runtimeStore.loadRuntimeStatus(),
   ]),
 );
 </script>
@@ -181,7 +181,12 @@ onMounted(() =>
                 })
               "
             >
-              {{ filterLabel }} ({{ filtered.length }})
+              <span class="hm-module-filter-label">
+                <span>{{ filterLabel }} ({{ filtered.length }})</span>
+                <svg viewBox="0 0 8 12" aria-hidden="true" focusable="false">
+                  <path d="M0 0 8 6 0 12Z" />
+                </svg>
+              </span>
             </WearButton>
             <WearFilledTonalIconButton
               :aria-label="t('wear.searchModules')"
@@ -224,3 +229,19 @@ onMounted(() =>
     </WearPage>
   </WearPullToRefresh>
 </template>
+
+<style scoped>
+.hm-module-filter-label {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--wear-unit));
+}
+
+.hm-module-filter-label > svg {
+  flex: none;
+  inline-size: calc(8 * var(--wear-unit));
+  block-size: calc(12 * var(--wear-unit));
+  margin-inline-start: auto;
+  fill: currentColor;
+}
+</style>

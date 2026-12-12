@@ -9,7 +9,11 @@ import {
   WearPager,
   WearNavigation,
   WearAlertDialog,
+  WearCurvedText,
+  useLogicalSize,
+  segmentPath,
   wearColorRoles,
+  wearTypeScale,
   type WearColorSchemeInput,
 } from "@hanhanawa/wear-m3e-vue";
 import "@fontsource-variable/roboto-flex";
@@ -63,8 +67,62 @@ const direction = computed(() =>
 );
 const colors = ref<WearColorSchemeInput>({});
 const toast = ref("");
+const toastRoot = ref<HTMLElement>();
+const toastMeasure = ref<SVGTextElement>();
+const toastSize = useLogicalSize(toastRoot);
+const toastDiameter = computed(() =>
+  Math.min(toastSize.width.value, toastSize.height.value),
+);
+const toastLines = ref<{ text: string; radius: number; width: number }[]>([]);
+const toastBackground = computed(() => {
+  const radius = toastDiameter.value / 2 - 21 - (toastLines.value.length - 1) * 10;
+  const sweep =
+    Math.max(0, ...toastLines.value.map((line) => line.width / line.radius)) *
+    (180 / Math.PI);
+  return segmentPath(
+    { kind: "arc", startAngle: 90 - sweep / 2, sweep },
+    [toastDiameter.value / 2, toastDiameter.value / 2],
+    radius,
+  );
+});
 let toastTimer = 0;
 const colorLink = document.querySelector('link[data-manager-colors="true"]');
+
+function layoutToast() {
+  if (!toastMeasure.value || !toastDiameter.value) return;
+  const measure = (text: string) => {
+    toastMeasure.value!.textContent = text;
+    return toastMeasure.value!.getComputedTextLength();
+  };
+  const outerRadius = toastDiameter.value / 2 - 16;
+  const maxSweep = (160 * Math.PI) / 180;
+  const radii =
+    measure(toast.value) <= outerRadius * maxSweep
+      ? [outerRadius]
+      : [outerRadius - 20, outerRadius];
+  const segmenter = new Intl.Segmenter(locale.value, { granularity: "grapheme" });
+  let remaining = toast.value.trim();
+  toastLines.value = radii.map((radius, index) => {
+    const characters = Array.from(segmenter.segment(remaining), (part) => part.segment);
+    const suffix =
+      index === radii.length - 1 && measure(remaining) > radius * maxSweep ? "…" : "";
+    const overflow = characters.findIndex(
+      (_, end) =>
+        measure(characters.slice(0, end + 1).join("") + suffix) > radius * maxSweep,
+    );
+    const end = overflow < 0 ? characters.length : overflow;
+    const wordEnd = characters
+      .slice(0, end)
+      .reduce((last, character, index) => (/\s/u.test(character) ? index : last), 0);
+    const count =
+      index === 0 && radii.length > 1 && wordEnd > end * (2 / 3) ? wordEnd : end;
+    const text = characters.slice(0, count).join("").trimEnd() + suffix;
+    remaining = characters.slice(count).join("").trimStart();
+    return { text, radius, width: measure(text) };
+  });
+}
+
+watch([toast, toastDiameter, locale], layoutToast, { flush: "post" });
 
 function readColors() {
   const style = getComputedStyle(document.documentElement);
@@ -83,18 +141,17 @@ onMounted(() => {
   document.documentElement.classList.add("wear-active");
   readColors();
   colorLink?.addEventListener("load", readColors);
-  if (!import.meta.env.DEV) return;
+  void document.fonts.ready.then(layoutToast);
   uiStore.setToastHandler((message) => {
     toast.value = message;
     window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => (toast.value = ""), 2600);
+    toastTimer = window.setTimeout(() => (toast.value = ""), 4000);
   });
 });
 
 onBeforeUnmount(() => {
   document.documentElement.classList.remove("wear-active");
   colorLink?.removeEventListener("load", readColors);
-  if (!import.meta.env.DEV) return;
   window.clearTimeout(toastTimer);
   uiStore.setToastHandler();
 });
@@ -160,7 +217,44 @@ onBeforeUnmount(() => {
         <template #icon><ManagerIcon name="warning" /></template>
         {{ dialogContent?.body }}
       </WearAlertDialog>
-      <div v-if="toast" class="hm-wear-toast" role="status">{{ toast }}</div>
+      <Transition name="hm-toast">
+        <div
+          v-if="toast"
+          ref="toastRoot"
+          class="hm-wear-toast"
+          role="status"
+          aria-atomic="true"
+          :aria-label="toast"
+        >
+          <svg
+            class="hm-toast-surface"
+            :viewBox="`0 0 ${toastDiameter} ${toastDiameter}`"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              :d="toastBackground ?? undefined"
+              :stroke-width="28 + (toastLines.length - 1) * 20"
+            />
+            <text
+              ref="toastMeasure"
+              class="hm-toast-measure"
+              :font-size="wearTypeScale.arcSmall.size"
+              :font-weight="wearTypeScale.arcSmall.weight"
+              :letter-spacing="wearTypeScale.arcSmall.trackingBottom"
+            />
+          </svg>
+          <WearCurvedText
+            v-for="(line, index) in toastLines"
+            :key="index"
+            :text="line.text"
+            :radius="line.radius"
+            position="bottom"
+            size="small"
+            aria-hidden="true"
+          />
+        </div>
+      </Transition>
     </WearScaffold>
   </WearMaterialTheme>
 </template>

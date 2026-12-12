@@ -51,7 +51,7 @@ html.wear-active,
 }
 
 .hm-manager-app:has(.hm-manager-screen[aria-busy="true"]:not([inert] *))
-  :is(.wear-time, .wear-page-indicator, .hm-wear-toast) {
+  :is(.wear-time, .wear-page-indicator) {
   visibility: hidden;
 }
 
@@ -219,14 +219,35 @@ html.wear-active,
 .hm-wear-toast {
   position: absolute;
   z-index: 10;
-  inset-inline: 12%;
-  bottom: 18%;
-  border-radius: var(--wear-radius-large);
-  padding: calc(10 * var(--wear-unit));
-  color: var(--wear-color-on-primary-container);
-  background: var(--wear-color-primary-container);
-  text-align: center;
+  inset: 0;
+  color: var(--wear-color-on-surface);
   pointer-events: none;
+}
+
+.hm-toast-surface {
+  width: 100%;
+  height: 100%;
+}
+
+.hm-toast-surface path {
+  fill: none;
+  stroke: var(--wear-color-surface-container-high);
+  stroke-linecap: round;
+}
+
+.hm-toast-measure {
+  visibility: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.hm-toast-enter-active,
+.hm-toast-leave-active {
+  transition: opacity var(--wear-motion-duration-short3) var(--wear-motion-effects);
+}
+
+.hm-toast-enter-from,
+.hm-toast-leave-to {
+  opacity: 0;
 }
 
 .hm-manager-app {
@@ -282,6 +303,11 @@ html.wear-active,
 
 .hm-manager-app .wear-pane::after {
   content: none;
+}
+
+.hm-manager-app
+  .wear-navigation-transition-leave-to:has(~ .wear-navigation-transition-enter-active) {
+  transform: translateX(calc(-50% * var(--wear-nav-direction))) scale(0.85);
 }
 
 .hm-virtual-list-header {
@@ -503,6 +529,10 @@ html.wear-active,
   .hm-manager-text-content {
     animation: none !important;
   }
+  .hm-toast-enter-active,
+  .hm-toast-leave-active {
+    transition: none;
+  }
 }
 
 .hm-manager-app .hm-manager-row {
@@ -524,7 +554,6 @@ html.wear-active,
 }
 
 .hm-wear-path,
-.hm-wear-toast,
 .hm-supporting-text,
 .hm-card-detail,
 .hm-card-pair,
@@ -776,10 +805,10 @@ button.hm-wear-hero:dir(rtl) .hm-health-row::after {
 .hm-panel,
 .hm-manager-app .hm-module-card .wear-card-face {
   margin: 0;
-  padding: calc(8 * var(--wear-unit)) calc(12 * var(--wear-unit));
+  padding: calc(10 * var(--wear-unit)) calc(14 * var(--wear-unit));
   background: var(--wear-color-surface-container);
   color: var(--wear-color-on-surface);
-  border-radius: calc(17 * var(--wear-unit));
+  border-radius: var(--wear-radius-large);
   overflow-wrap: anywhere;
 }
 .hm-manager-app .wear-text[data-variant="body"]:not([data-role]),
@@ -823,8 +852,8 @@ button.hm-wear-hero:dir(rtl) .hm-health-row::after {
   padding: calc(2 * var(--wear-unit)) calc(7 * var(--wear-unit));
 }
 .hm-badge.hm-health {
-  background: var(--wear-color-surface-container-low);
-  color: var(--wear-color-on-surface);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
 }
 .hm-badge[data-mode="overlay"],
 .hm-badge[data-active="true"] {
@@ -858,32 +887,48 @@ button.hm-wear-hero:dir(rtl) .hm-health-row::after {
   translate: 0 calc(min(-4, 62 - var(--wear-refresh-travel)) * var(--wear-unit));
 }
 
-.hm-runtime-actions .wear-button[data-compact="true"] .wear-button-face {
-  padding: calc(3 * var(--wear-unit)) calc(4 * var(--wear-unit));
+.hm-runtime-actions .wear-button .wear-button-face {
+  min-block-size: var(--wear-touch-target);
+  padding: calc(6 * var(--wear-unit)) calc(4 * var(--wear-unit));
   text-align: center;
   justify-content: center;
+}
+.hm-runtime-actions .wear-button[data-variant="tonal"] {
+  --wear-button-container: var(--wear-color-surface-container-high);
 }
 .hm-manager-app .hm-module-card .wear-card-face {
   min-block-size: var(--wear-touch-target);
 }
 .hm-identity-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: calc(4 * var(--wear-unit));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: calc(6 * var(--wear-unit));
   color: var(--wear-color-on-surface);
 }
 .hm-identity-title strong {
-  flex: 1 1 calc(64 * var(--wear-unit));
+  min-inline-size: 0;
+}
+.hm-identity-title .hm-badge {
+  align-self: start;
+}
+.hm-mount-state {
+  white-space: nowrap;
 }
 .hm-metadata,
 .hm-runtime p {
   color: var(--wear-color-on-surface-variant);
-  margin: calc(3 * var(--wear-unit)) 0 0;
+  margin: calc(4 * var(--wear-unit)) 0 0;
 }
 .hm-runtime {
-  padding-block-end: 0;
+  display: grid;
+  gap: calc(6 * var(--wear-unit));
+}
+.hm-runtime .hm-card-pair strong {
+  text-align: start;
+}
+.hm-runtime p {
+  margin: 0;
 }
 .hm-runtime-actions {
   display: grid;

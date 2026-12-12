@@ -2,7 +2,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { WearListItem, WearAlert, WearText } from "@hanhanawa/wear-m3e-vue";
+import {
+  WearListItem,
+  WearAlert,
+  WearText,
+  WearStatusCard,
+} from "@hanhanawa/wear-m3e-vue";
 import { sysStore } from "../../../lib/stores/sysStore";
 import { moduleStore } from "../../../lib/stores/moduleStore";
 import { uiStore } from "../../../lib/stores/uiStore";
@@ -120,8 +125,17 @@ function confirmGuards() {
             (path) => path === group.root || path.startsWith(group.root + '/'),
           )"
           :key="mount"
+          effect="surface"
         >
-          <code class="hm-wear-path">{{ mount }}</code>
+          <WearStatusCard class="hm-manager-row hm-mount-row" data-icon="folder">
+            <template #icon><ManagerIcon name="folder" /></template>
+            <span
+              v-for="(segment, index) in mount.match(/\/?[^/]+\/?|\/+/g)"
+              :key="index"
+              class="hm-mount-segment"
+              >{{ segment }}</span
+            >
+          </WearStatusCard>
         </WearListItem>
       </template>
     </template>
@@ -154,3 +168,25 @@ function confirmGuards() {
     </template>
   </WearPage>
 </template>
+
+<style scoped>
+.hm-mount-row.hm-manager-row :deep(.wear-surface-visual) {
+  padding: calc(10 * var(--wear-unit)) calc(14 * var(--wear-unit));
+  gap: calc(8 * var(--wear-unit));
+}
+.hm-mount-row.hm-manager-row :deep(.wear-surface-icon) {
+  width: calc(24 * var(--wear-unit));
+  height: calc(24 * var(--wear-unit));
+}
+.hm-mount-row :deep(.wear-surface-title) {
+  font-size: var(--wear-type-title-small-size);
+  line-height: var(--wear-type-title-small-line-height);
+  font-weight: var(--wear-type-title-small-weight);
+  letter-spacing: var(--wear-type-title-small-tracking);
+}
+.hm-mount-segment {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+</style>

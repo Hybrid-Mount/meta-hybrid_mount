@@ -92,14 +92,12 @@ async function save() {
           </p>
           <div class="hm-runtime-actions">
             <WearButton
-              compact
               v-if="runtime.module.value?.active"
               :disabled="runtime.reloadDisabled.value"
               @click="runtime.run('reload')"
               >{{ t("runtime.reload") }}</WearButton
             >
             <WearButton
-              compact
               :variant="runtime.module.value?.active ? 'tonal' : 'filled'"
               :disabled="runtime.disabled.value"
               @click="runtime.run(runtime.module.value?.active ? 'unload' : 'load')"

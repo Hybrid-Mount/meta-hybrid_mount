@@ -25,9 +25,14 @@ const { t } = useI18n();
         >{{ t(shortModeLabels[module.mode]) }}</span
       >
     </div>
+    <div v-if="detail" class="hm-metadata">
+      <code>{{ module.id }}</code>
+    </div>
     <div class="hm-metadata">
-      <code v-if="detail">{{ module.id }} · </code>{{ module.version || "-" }} ·
-      {{ t(module.is_mounted ? "wear.mounted" : "wear.notMounted") }}
+      {{ module.version || "-" }} ·
+      <span class="hm-mount-state">{{
+        t(module.is_mounted ? "wear.mounted" : "wear.notMounted")
+      }}</span>
     </div>
     <ManagerText
       v-if="!detail && (module.mount_error || moduleDiagnosticSummary(module))"
