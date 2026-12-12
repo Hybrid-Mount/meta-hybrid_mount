@@ -220,6 +220,7 @@ html.wear-active,
   position: absolute;
   z-index: 10;
   inset: 0;
+  overflow: clip;
   color: var(--wear-color-on-surface);
   pointer-events: none;
 }
