@@ -45,5 +45,9 @@ export default [
       "vue/multiline-html-element-content-newline": "off",
     },
   },
+  {
+    files: ["src/ui/wear/**/*.vue"],
+    rules: { "vue/multiline-html-element-content-newline": "off" },
+  },
   { rules: tsRules },
 ];
