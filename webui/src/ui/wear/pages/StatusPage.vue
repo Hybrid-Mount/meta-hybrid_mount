@@ -13,6 +13,8 @@ import { moduleStore } from "../../../lib/stores/moduleStore";
 import { configStore } from "../../../lib/stores/configStore";
 import {
   backendDisplayKeys,
+  uniqueActiveMounts,
+  groupActiveMounts,
   collectStatusErrors,
   statusFailureSummary,
 } from "../../../lib/statusMounts";
@@ -30,12 +32,14 @@ const loading = computed(
 );
 const backend = computed(() =>
   backendDisplayKeys(sysStore.state, sysStore.vfsSupported)
-    .map((key) => t(key))
+    .map((key) => t(key === "config.modeMagic" ? "modules.modeShortMagic" : key))
     .join(" · "),
 );
 const mounted = computed(
   () => moduleStore.modules.filter((module) => module.is_mounted).length,
 );
+const mounts = computed(() => uniqueActiveMounts(sysStore.state?.active_mounts ?? []));
+const groups = computed(() => groupActiveMounts(mounts.value));
 const errors = computed(() =>
   collectStatusErrors(sysStore.state, {
     loadError: sysStore.loadError,
@@ -133,7 +137,7 @@ onMounted(refresh);
     :loading="loading"
     :loading-label="t('status.checking')"
   >
-    <WearListItem class="hm-status-summary" effect="none">
+    <WearListItem class="hm-status-summary" effect="surface">
       <WearCard
         class="hm-wear-hero"
         :data-status="status"
@@ -147,32 +151,34 @@ onMounted(refresh);
           })
         "
       >
-        <strong class="hm-hero-label">{{ t(`status.${status}`) }}</strong>
-        <span v-if="installIssue" class="hm-hero-backend">{{ installIssue }}</span>
-        <span v-else-if="backend" class="hm-hero-backend">{{ backend }}</span>
-        <span class="hm-hero-version">{{
-          t("status.workingVersion", { version: sysStore.version })
-        }}</span>
-        <span class="hm-hero-mark" aria-hidden="true">
-          <ManagerIcon
-            :name="
-              status === 'working' ? 'check' : status === 'abnormal' ? 'error' : 'info'
-            "
-          />
-        </span>
+        <div class="hm-health-row">
+          <span class="hm-badge hm-health">
+            <ManagerIcon v-if="status === 'abnormal'" name="error" />
+            {{ t(`status.${status}`) }}
+          </span>
+        </div>
+        <strong v-if="installIssue || backend" class="hm-hero-backend">{{
+          installIssue || backend
+        }}</strong>
+        <span class="hm-hero-version"
+          >v{{ sysStore.version
+          }}<template v-if="sysStore.state && sysStore.state.timestamp > 0">
+            · {{ t("status.mountTargetCount", { count: mounts.length }) }}</template
+          ></span
+        >
       </WearCard>
     </WearListItem>
-    <WearListItem class="hm-status-summary" effect="none">
+    <WearListItem class="hm-status-summary">
       <div class="hm-metrics-grid">
         <WearCard class="hm-metric-card">
           <span class="hm-card-pair">
-            <span>{{ t("status.moduleActive") }}</span>
+            <span>{{ t("wear.mountedModules") }}</span>
             <strong>{{ moduleStore.hasLoaded ? mounted : "…" }}</strong>
           </span>
         </WearCard>
         <WearCard class="hm-metric-card">
           <span class="hm-card-pair">
-            <span>{{ t("status.mountSource") }}</span>
+            <span>{{ t("wear.mountSource") }}</span>
             <strong>{{ sysStore.installState?.mount_source || "-" }}</strong>
           </span>
         </WearCard>
@@ -181,7 +187,7 @@ onMounted(refresh);
     <WearListItem
       ><WearListSubHeader>{{ t("status.modeStats") }}</WearListSubHeader></WearListItem
     >
-    <WearListItem effect="none"
+    <WearListItem effect="surface"
       ><WearCard class="hm-stats-card">
         <div class="hm-distribution" aria-hidden="true">
           <span
@@ -203,20 +209,8 @@ onMounted(refresh);
     >
     <WearListItem effect="surface"
       ><ManagerRow
-        icon="info"
-        actionable
-        :label="t('status.sysInfoTitle')"
-        @click="
-          navigation.open({
-            route: 'status',
-            section: 'system',
-            title: t('status.sysInfoTitle'),
-          })
-        "
-    /></WearListItem>
-    <WearListItem effect="surface"
-      ><ManagerRow
         icon="folder"
+        :detail="groups.map((group) => group.root + ' · ' + group.count).join(' / ')"
         actionable
         :label="t('status.activeMounts')"
         @click="
@@ -229,8 +223,23 @@ onMounted(refresh);
     /></WearListItem>
     <WearListItem effect="surface"
       ><ManagerRow
+        icon="info"
+        :aria-label="t('status.sysInfoTitle')"
+        :detail="sysStore.device.model"
+        actionable
+        :label="t('status.sysInfoTitle')"
+        @click="
+          navigation.open({
+            route: 'status',
+            section: 'system',
+            title: t('status.sysInfoTitle'),
+          })
+        "
+    /></WearListItem>
+    <WearListItem effect="surface"
+      ><ManagerRow
         icon="power"
-        tone="variant"
+        tone="primary"
         actionable
         :label="t('common.reboot')"
         @click="reboot"
@@ -240,7 +249,8 @@ onMounted(refresh);
         :disabled="loading"
         :aria-label="t('common.refresh')"
         @click="refresh"
-        ><template #icon><ManagerIcon name="refresh" /></template></WearEdgeButton
-    ></template>
+        >{{ t("common.refresh") }}</WearEdgeButton
+      ></template
+    >
   </WearPage>
 </template>

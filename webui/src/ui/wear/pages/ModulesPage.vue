@@ -1,12 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
-import { computed, onMounted, reactive, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   WearListItem,
   WearAlert,
   WearText,
-  WearEdgeButton,
+  WearCard,
+  WearFilledTonalIconButton,
+  WearPullToRefresh,
+  WearButton,
 } from "@hanhanawa/wear-m3e-vue";
 import { moduleStore } from "../../../lib/stores/moduleStore";
 import { sysStore } from "../../../lib/stores/sysStore";
@@ -17,10 +20,15 @@ import { moduleDiagnosticSummary } from "../../../lib/mountDiagnostics";
 import type { Module, ModuleRule } from "../../../lib/types";
 import ManagerRow from "../components/ManagerRow.vue";
 import ManagerIcon from "../components/ManagerIcon.vue";
-import ManagerText from "../components/ManagerText.vue";
+import ModuleIdentity from "../components/ModuleIdentity.vue";
 import WearPage from "../components/WearPage.vue";
 import LoadFailurePage from "../components/LoadFailurePage.vue";
-import { useWearNavigation, type ModuleSearch, type WearScreen } from "../navigation";
+import {
+  shortModeLabels,
+  useWearNavigation,
+  type ModuleSearch,
+  type WearScreen,
+} from "../navigation";
 
 const props = defineProps<{
   screen?: Extract<WearScreen, { route: "search-results" }>;
@@ -32,6 +40,7 @@ const search =
   reactive<ModuleSearch>({ query: "", filters: { mode: "active" } });
 const title = computed(() => t(props.screen ? "wear.searchModules" : "tabs.modules"));
 const drafts = reactive<Record<string, { rule: ModuleRule; saved: ModuleRule }>>({});
+const refreshing = ref(false);
 const loading = computed(() => moduleStore.loading || runtimeStore.loading);
 watch(
   () => moduleStore.modules.map((module) => ({ id: module.id, rules: module.rules })),
@@ -71,17 +80,12 @@ const errors = computed(
       (module) => module.mount_error || moduleDiagnosticSummary(module),
     ).length,
 );
-const modeLabels = computed(() => ({
-  overlay: t("config.modeOverlay"),
-  magic: t("config.modeMagic"),
-  vfs: t("config.modeVfs"),
-  ignore: t("config.modeIgnore"),
-}));
-const filterLabel = computed(() => {
-  if (search.filters.mode === "active") return t("modules.filterActive");
-  if (search.filters.mode === "all") return t("modules.filterAll");
-  return modeLabels.value[search.filters.mode];
-});
+const filterLabels = {
+  active: "modules.filterActive",
+  all: "modules.filterAll",
+  ...shortModeLabels,
+};
+const filterLabel = computed(() => t(filterLabels[search.filters.mode]));
 const moduleKey = (module: Module) => module.id;
 function open(module: Module) {
   if (props.screen) {
@@ -107,6 +111,10 @@ function editSearch() {
     openModule: props.screen?.openModule ?? open,
   });
 }
+async function refresh() {
+  await runtimeStore.refresh();
+  refreshing.value = false;
+}
 async function clearErrors() {
   const count = await sysStore.clearMountErrors();
   uiStore.showToast(t("modules.clearedCount", { count }));
@@ -124,103 +132,95 @@ onMounted(() =>
   <LoadFailurePage
     v-if="moduleStore.loadError && !moduleStore.modules.length"
     :title="title"
-    :back="!!screen"
     :reason="t('wear.modulesUnavailable')"
     :detail="moduleStore.loadError"
     :loading="loading"
     @retry="runtimeStore.refresh"
   />
-  <WearPage
+  <WearPullToRefresh
     v-else
-    :title="title"
-    :back="!!screen"
-    :loading="loading"
+    v-model="refreshing"
+    :label="t('common.refresh')"
     :loading-label="t('modules.scanning')"
-    :items="filtered"
-    :item-key="moduleKey"
+    :disabled="runtimeStore.busy || loading"
+    @refresh="refresh"
   >
-    <template #before-items>
-      <WearListItem effect="surface"
-        ><ManagerRow
-          icon="search"
-          actionable
-          :class="{ 'hm-search-action': !!screen }"
-          :label="screen ? search.query : t('wear.searchModules')"
-          :detail="
-            screen
-              ? undefined
-              : [filterLabel, t('status.moduleCount', { count: filtered.length })].join(
-                  ' · ',
-                )
-          "
-          :aria-label="screen ? search.query : t('wear.searchModules')"
-          @click="editSearch"
-      /></WearListItem>
-      <WearListItem v-if="moduleStore.loadError" effect="surface"
-        ><WearAlert tone="error"
-          >{{ t("modules.scanError")
-          }}<span class="hm-wear-line">{{ moduleStore.loadError }}</span></WearAlert
-        ></WearListItem
-      >
-    </template>
-    <template #item="{ item: module }">
-      <ManagerRow
-        icon="module"
-        large-icon
-        actionable
-        :data-mounted="module.is_mounted"
-        :tone="module.is_mounted ? 'variant' : 'tonal'"
-        :label="module.name || module.id"
-        @click="open(module)"
-      >
-        <template #detail>
-          <ManagerText
-            :class="{
-              'hm-wear-error': module.mount_error || moduleDiagnosticSummary(module),
-            }"
-            :text="
-              [
-                ...(module.blacklisted || module.mode !== 'vfs' || sysStore.vfsSupported
-                  ? [
-                      module.blacklisted
-                        ? t('modules.blacklisted')
-                        : modeLabels[module.mode],
-                    ]
-                  : []),
-                t(module.is_mounted ? 'wear.mounted' : 'wear.notMounted'),
-                ...(module.mount_error || moduleDiagnosticSummary(module)
-                  ? [t('modules.mountError')]
-                  : []),
-              ].join(' · ')
-            "
-          />
-        </template>
-      </ManagerRow>
-    </template>
-    <WearListItem v-if="!loading && !moduleStore.loadError && !filtered.length"
-      ><div v-if="screen" class="hm-search-empty">
-        <ManagerIcon name="searchOff" />
-        <WearText role="titleMedium">{{ t("modules.empty") }}</WearText>
-      </div>
-      <WearText v-else>{{ t("modules.empty") }}</WearText></WearListItem
+    <WearPage
+      :title="title"
+      :loading="loading && !refreshing"
+      :loading-label="t('modules.scanning')"
+      :items="filtered"
+      :item-key="moduleKey"
     >
-    <WearListItem v-if="errors && !screen" effect="surface"
-      ><ManagerRow
-        icon="delete"
-        actionable
-        :label="t('modules.clearErrors')"
-        @click="clearErrors"
-    /></WearListItem>
-    <template #edge>
-      <WearEdgeButton v-if="screen" :aria-label="t('wear.back')" @click="navigation.back">
-        <template #icon><ManagerIcon name="back" /></template>
-      </WearEdgeButton>
-      <WearEdgeButton
-        v-else
-        :disabled="runtimeStore.busy || runtimeStore.loading"
-        :aria-label="t('common.refresh')"
-        @click="runtimeStore.refresh"
-        ><template #icon><ManagerIcon name="refresh" /></template></WearEdgeButton
-    ></template>
-  </WearPage>
+      <template #before-items>
+        <WearListItem v-if="screen" effect="surface">
+          <ManagerRow
+            icon="search"
+            actionable
+            class="hm-search-action"
+            :label="search.query"
+            @click="editSearch"
+          />
+        </WearListItem>
+        <WearListItem v-else effect="surface">
+          <div class="hm-search-form hm-module-tools">
+            <WearButton
+              variant="tonal"
+              :aria-label="
+                [
+                  t('modules.filterLabel'),
+                  filterLabel,
+                  t('status.moduleCount', { count: filtered.length }),
+                ].join(' ')
+              "
+              @click="
+                navigation.open({
+                  route: 'filters',
+                  title: t('wear.searchAdvanced'),
+                  search,
+                })
+              "
+            >
+              {{ filterLabel }} ({{ filtered.length }})
+            </WearButton>
+            <WearFilledTonalIconButton
+              :aria-label="t('wear.searchModules')"
+              @click="editSearch"
+            >
+              <template #icon><ManagerIcon name="search" /></template>
+            </WearFilledTonalIconButton>
+          </div>
+        </WearListItem>
+        <WearListItem v-if="moduleStore.loadError" effect="surface"
+          ><WearAlert tone="error"
+            >{{ t("modules.scanError")
+            }}<span class="hm-wear-line">{{ moduleStore.loadError }}</span></WearAlert
+          ></WearListItem
+        >
+      </template>
+      <template #item="{ item: module }">
+        <WearCard
+          class="hm-module-card"
+          actionable
+          :data-mounted="module.is_mounted"
+          @click="open(module)"
+        >
+          <ModuleIdentity :module="module" />
+        </WearCard>
+      </template>
+      <WearListItem v-if="!loading && !moduleStore.loadError && !filtered.length"
+        ><div class="hm-search-empty">
+          <ManagerIcon :name="screen ? 'searchOff' : 'module'" />
+          <WearText role="titleMedium">{{ t("modules.empty") }}</WearText>
+        </div>
+      </WearListItem>
+      <WearListItem v-if="errors && !screen" effect="surface"
+        ><ManagerRow
+          icon="delete"
+          actionable
+          :label="t('modules.clearErrors')"
+          @click="clearErrors"
+      /></WearListItem>
+    </WearPage>
+  </WearPullToRefresh>
 </template>

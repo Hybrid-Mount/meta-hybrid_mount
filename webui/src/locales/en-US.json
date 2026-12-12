@@ -194,6 +194,11 @@
     "success": "Session mounts updated"
   },
   "wear": {
+    "deviceModel": "Device model",
+    "kernelVersion": "Kernel version",
+    "mountedModules": "Mounted",
+    "mountSource": "Source",
+    "tmpfsUnavailable": "Tmpfs requires kernel support for tmpfs_xattr.",
     "loadFailed": "Loading failed",
     "loading": "Loading…",
     "retry": "Retry",

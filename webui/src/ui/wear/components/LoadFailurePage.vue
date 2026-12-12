@@ -10,14 +10,13 @@ defineProps<{
   reason: string;
   detail?: string;
   loading?: boolean;
-  back?: boolean;
 }>();
 defineEmits<{ retry: [] }>();
 const { t } = useI18n();
 </script>
 
 <template>
-  <WearPage :title="title" :back="back" :loading="loading" hide-heading>
+  <WearPage :title="title" :loading="loading" hide-heading>
     <WearListItem effect="none">
       <div class="hm-load-failure-content" role="alert">
         <ManagerIcon class="hm-load-failure-icon" name="warning" />

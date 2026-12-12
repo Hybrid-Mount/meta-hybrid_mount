@@ -3,24 +3,45 @@
 import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { WearListItem, WearEdgeButton, WearAlert } from "@hanhanawa/wear-m3e-vue";
+import { sysStore } from "../../../lib/stores/sysStore";
+import type { MountMode } from "../../../lib/types";
+import ManagerRow from "../components/ManagerRow.vue";
 import WearPage from "../components/WearPage.vue";
-import ManagerIcon from "../components/ManagerIcon.vue";
-import { useWearNavigation, type WearScreen } from "../navigation";
+import { modeLabels, useWearNavigation, type WearScreen } from "../navigation";
 
-const props = defineProps<{ screen: Extract<WearScreen, { route: "text" }> }>();
+const props = defineProps<{
+  screen: Extract<WearScreen, { route: "add-path" }>;
+}>();
 const { t } = useI18n();
 const navigation = useWearNavigation();
+const draft = props.screen.draft;
 const value = ref(props.screen.value);
+const mode = ref<MountMode>(draft.paths[props.screen.value] ?? "overlay");
+
+function chooseMode() {
+  navigation.open({
+    route: "choice",
+    title: t("config.mode"),
+    value: mode.value,
+    options: sysStore.mountModes.map((value) => ({
+      value,
+      label: t(modeLabels[value]),
+      select: () => {
+        mode.value = value;
+      },
+    })),
+  });
+}
 const error = ref("");
 const form = useId();
 function save() {
-  const committed = value.value.trim();
-  error.value =
-    !committed && props.screen.required !== false
-      ? (props.screen.requiredMessage ?? t("wear.fieldRequired"))
-      : (props.screen.save(committed) ?? "");
-  if (error.value) return;
-  navigation.rememberFormValue(committed);
+  const path = value.value.trim().replace(/^\/+/, "");
+  if (!path) {
+    error.value = t("wear.pathRequired");
+    return;
+  }
+  draft.paths[path] = mode.value;
+  navigation.rememberFormValue(path);
   navigation.back();
 }
 function edit(event: Event) {
@@ -36,7 +57,7 @@ function submit(event: KeyboardEvent) {
 </script>
 
 <template>
-  <WearPage :title="screen.title" back>
+  <WearPage :title="screen.title">
     <WearListItem effect="none">
       <form :id="form" novalidate @submit.prevent="save">
         <textarea
@@ -44,8 +65,8 @@ function submit(event: KeyboardEvent) {
           class="hm-wear-input hm-text-input"
           rows="2"
           :aria-label="screen.title"
-          :placeholder="screen.placeholder"
-          :required="screen.required !== false"
+          :placeholder="t('config.pathPlaceholder')"
+          required
           :aria-invalid="!!error"
           :aria-describedby="error ? `${form}-error` : undefined"
           autocomplete="off"
@@ -62,9 +83,19 @@ function submit(event: KeyboardEvent) {
         error
       }}</WearAlert></WearListItem
     >
+    <WearListItem effect="surface">
+      <ManagerRow
+        actionable
+        icon="tune"
+        :label="t('config.mode')"
+        :detail="t(modeLabels[mode])"
+        @click="chooseMode"
+      />
+    </WearListItem>
     <template #edge
-      ><WearEdgeButton type="submit" :form="form" :aria-label="t('wear.confirm')"
-        ><template #icon><ManagerIcon name="check" /></template></WearEdgeButton
-    ></template>
+      ><WearEdgeButton type="submit" :form="form">{{
+        t("config.addPathRule")
+      }}</WearEdgeButton></template
+    >
   </WearPage>
 </template>

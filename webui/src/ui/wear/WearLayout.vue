@@ -12,6 +12,8 @@ import {
   wearColorRoles,
   type WearColorSchemeInput,
 } from "@hanhanawa/wear-m3e-vue";
+import "@fontsource-variable/roboto-flex";
+import fontLicense from "@fontsource-variable/roboto-flex/LICENSE?url";
 import "@hanhanawa/wear-m3e-vue/style.css";
 import "./wear.css";
 import { uiStore } from "../../lib/stores/uiStore";
@@ -99,9 +101,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <Teleport to="head"><link rel="license" :href="fontLicense" /></Teleport>
   <WearMaterialTheme
     :colors="colors"
-    font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    font-family="'Roboto Flex Variable', 'Noto Sans SC', 'Noto Sans CJK SC', system-ui, sans-serif"
   >
     <WearScaffold
       class="hm-manager-app"
@@ -143,6 +146,7 @@ onBeforeUnmount(() => {
       </WearNavigation>
       <WearAlertDialog
         class="hm-confirm-dialog"
+        :data-tone="dialogContent?.tone"
         role="alertdialog"
         aria-modal="true"
         :model-value="!!confirmation"

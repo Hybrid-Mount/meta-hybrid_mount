@@ -8,6 +8,7 @@ import {
   type GitHubContributor,
 } from "../../../lib/contributors";
 import { API } from "../../../lib/api";
+import ManagerText from "../components/ManagerText.vue";
 import ManagerRow from "../components/ManagerRow.vue";
 import ManagerIcon from "../components/ManagerIcon.vue";
 import WearPage from "../components/WearPage.vue";
@@ -38,15 +39,14 @@ onMounted(load);
     :title="t('info.contributors')"
     :reason="t('wear.contributorsUnavailable')"
     :loading="loading"
-    back
     @retry="load"
   />
   <WearPage
+    class="hm-info-screen"
     v-else
     :title="t('info.contributors')"
     :loading="loading"
     :loading-label="t('info.loading')"
-    back
   >
     <WearListItem
       v-for="contributor in contributors"
@@ -55,12 +55,18 @@ onMounted(load);
       ><ManagerRow
         class="hm-contributor-row"
         icon="people"
-        large-icon
         actionable
         :label="contributor.name || contributor.login"
-        :detail="'@' + contributor.login + ' · ' + (contributor.bio || t('info.noBio'))"
         @click="API.openLink(contributor.html_url)"
       >
+        <template #detail>
+          <ManagerText
+            :text="
+              contributor.bio ||
+              (contributor.name ? '@' + contributor.login : t('info.noBio'))
+            "
+          />
+        </template>
         <template #icon>
           <img
             v-if="contributor.avatar_url && !failedAvatars.has(contributor.login)"

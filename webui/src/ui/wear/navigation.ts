@@ -3,6 +3,20 @@ import { inject, onBeforeUnmount, provide, shallowRef, type InjectionKey } from 
 import type { Module, ModuleRule } from "../../lib/types";
 import type { ModuleFilter } from "../../lib/moduleFilter";
 
+export const modeLabels = {
+  overlay: "config.modeOverlay",
+  magic: "config.modeMagic",
+  vfs: "config.modeVfs",
+  ignore: "config.modeIgnore",
+};
+
+export const shortModeLabels = {
+  overlay: "modules.modeShortOverlay",
+  magic: "modules.modeShortMagic",
+  vfs: "config.modeVfs",
+  ignore: "modules.modeShortIgnore",
+};
+
 export interface ModuleSearch {
   query: string;
   filters: { mode: ModuleFilter };
@@ -24,23 +38,23 @@ export type WearScreen = { title: string } & (
       search: ModuleSearch;
       openModule: (module: Module) => void;
     }
+  | { route: "paths"; draft: ModuleRule }
+  | { route: "add-path"; draft: ModuleRule; value: string }
   | { route: "contributors" }
-  | { route: "mount-config" }
   | { route: "install-status" }
   | {
       route: "choice";
+      hint?: string;
       value: string;
       options: { value: string; label: string; select: () => void }[];
     }
   | {
-      route: "text";
-      value: string;
-      placeholder?: string;
-      required?: boolean;
-      requiredMessage?: string;
-      save: (value: string) => string | void;
+      route: "confirm";
+      tone?: "primary" | "error";
+      body: string;
+      confirmLabel: string;
+      confirm: () => void;
     }
-  | { route: "confirm"; body: string; confirmLabel: string; confirm: () => void }
 );
 
 const navigationKey: InjectionKey<ReturnType<typeof provideWearNavigation>> =
@@ -72,7 +86,7 @@ export function provideWearNavigation(title: string) {
     const id = entries.value.at(-1)?.id;
     if (!id) return;
     const screen = screens.get(id);
-    if (screen?.route === "text" || screen?.route === "choice") {
+    if (screen?.route === "add-path" || screen?.route === "choice") {
       screens.set(id, { ...screen, value });
     }
   }

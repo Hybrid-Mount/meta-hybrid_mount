@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import {
   WearListItem,
   WearAlert,
+  WearButton,
   WearListSubHeader,
   WearText,
   WearEdgeButton,
@@ -15,10 +16,10 @@ import { uiStore } from "../../../lib/stores/uiStore";
 import { moduleDiagnosticSummary } from "../../../lib/mountDiagnostics";
 import { useRuntimeModule } from "../../../lib/useRuntimeModule";
 import ManagerRow from "../components/ManagerRow.vue";
-import ManagerIcon from "../components/ManagerIcon.vue";
+import ModuleIdentity from "../components/ModuleIdentity.vue";
 import WearPage from "../components/WearPage.vue";
 import CapabilityStatus from "../components/CapabilityStatus.vue";
-import { useWearNavigation, type WearScreen } from "../navigation";
+import { modeLabels, useWearNavigation, type WearScreen } from "../navigation";
 
 const props = defineProps<{ screen: Extract<WearScreen, { route: "module" }> }>();
 const { t } = useI18n();
@@ -32,12 +33,6 @@ const diagnostic = computed(() =>
   module.value ? moduleDiagnosticSummary(module.value) : "",
 );
 const runtime = useRuntimeModule(() => props.screen.moduleId);
-const modeLabels = computed(() => ({
-  overlay: t("config.modeOverlay"),
-  magic: t("config.modeMagic"),
-  vfs: t("config.modeVfs"),
-  ignore: t("config.modeIgnore"),
-}));
 function chooseMode() {
   if (!sysStore.installState) return;
   navigation.open({
@@ -54,26 +49,12 @@ function chooseMode() {
       },
       ...sysStore.mountModes.map((value) => ({
         value,
-        label: modeLabels.value[value],
+        label: t(modeLabels[value]),
         select: () => {
           draft.default_mode = value;
         },
       })),
     ],
-  });
-}
-function addPath() {
-  navigation.open({
-    route: "text",
-    title: t("config.addPathRule"),
-    value: "",
-    placeholder: t("config.pathPlaceholder"),
-    requiredMessage: t("wear.pathRequired"),
-    save: (value) => {
-      const path = value.replace(/^\/+/, "");
-      if (!path) return t("wear.pathRequired");
-      draft.paths[path] = "overlay";
-    },
   });
 }
 async function save() {
@@ -88,44 +69,78 @@ async function save() {
 </script>
 
 <template>
-  <WearPage class="hm-module-details" :title="screen.title" back>
-    <template v-if="module" #header>
-      <WearListItem effect="surface"
-        ><ManagerRow
-          class="hm-module-header"
-          icon="module"
-          large-icon
-          role="heading"
-          aria-level="1"
-          :aria-label="screen.title"
-          :label="screen.title"
-          :detail="`${module.version || '-'} · ${t(module.is_mounted ? 'wear.mounted' : 'wear.notMounted')}`"
-      /></WearListItem>
-    </template>
+  <WearPage class="hm-module-details" :title="screen.title" hide-heading>
     <WearListItem v-if="!module"
       ><WearText>{{ t("modules.empty") }}</WearText></WearListItem
     >
     <template v-if="module">
-      <WearListItem
-        ><WearListSubHeader>{{
-          t("wear.moduleInformation")
-        }}</WearListSubHeader></WearListItem
+      <WearListItem>
+        <div class="hm-panel" role="heading" aria-level="1" :aria-label="screen.title">
+          <ModuleIdentity :module="module" detail />
+        </div>
+      </WearListItem>
+      <WearListItem effect="none">
+        <section class="hm-panel hm-runtime">
+          <div class="hm-card-pair">
+            <strong>{{ t("runtime.title") }}</strong>
+            <span class="hm-badge" :data-active="!!runtime.module.value?.active">{{
+              t(runtime.module.value?.active ? "runtime.active" : "runtime.inactive")
+            }}</span>
+          </div>
+          <p>
+            {{ runtime.working.value ? t("runtime.busy") : t("runtime.description") }}
+          </p>
+          <div class="hm-runtime-actions">
+            <WearButton
+              compact
+              v-if="runtime.module.value?.active"
+              :disabled="runtime.reloadDisabled.value"
+              @click="runtime.run('reload')"
+              >{{ t("runtime.reload") }}</WearButton
+            >
+            <WearButton
+              compact
+              :variant="runtime.module.value?.active ? 'tonal' : 'filled'"
+              :disabled="runtime.disabled.value"
+              @click="runtime.run(runtime.module.value?.active ? 'unload' : 'load')"
+            >
+              {{ t(runtime.module.value?.active ? "runtime.unload" : "runtime.load") }}
+            </WearButton>
+          </div>
+        </section>
+      </WearListItem>
+      <WearListItem v-if="runtime.reason.value" class="hm-supporting-text"
+        ><WearText role="bodySmall">{{ runtime.reason.value }}</WearText></WearListItem
+      >
+      <WearListItem v-if="runtime.actionError.value" effect="surface"
+        ><WearAlert tone="error">{{ runtime.actionError.value }}</WearAlert></WearListItem
       >
       <WearListItem effect="surface"
         ><ManagerRow
-          icon="people"
-          :label="t('modules.authorLabel')"
-          :detail="module.author || t('modules.unknownLabel')"
+          icon="tune"
+          actionable
+          :disabled="saving || !sysStore.installState"
+          :label="t('config.moduleDefault')"
+          :detail="
+            screen.draft.default_mode === null
+              ? t('config.inherit')
+              : t(modeLabels[screen.draft.default_mode])
+          "
+          @click="chooseMode"
       /></WearListItem>
-      <WearListItem effect="surface"
-        ><ManagerRow icon="file" :label="t('wear.moduleId')" :detail="module.id"
-      /></WearListItem>
-      <WearListItem v-if="module.description" effect="surface"
-        ><ManagerRow
-          icon="info"
-          :label="t('modules.descriptionLabel')"
-          :detail="module.description"
-      /></WearListItem>
+      <CapabilityStatus />
+      <WearListItem effect="surface">
+        <ManagerRow
+          icon="file"
+          actionable
+          :disabled="saving || !sysStore.installState"
+          :label="t('config.rulesTitle')"
+          :detail="String(Object.keys(draft.paths).length)"
+          @click="
+            navigation.open({ route: 'paths', title: t('config.rulesTitle'), draft })
+          "
+        />
+      </WearListItem>
       <WearListItem v-if="module.blacklisted" effect="surface"
         ><WearAlert>{{ t("modules.blacklistReason") }}</WearAlert></WearListItem
       >
@@ -145,95 +160,34 @@ async function save() {
         ></WearListItem
       >
       <WearListItem
-        ><WearListSubHeader>{{ t("runtime.title") }}</WearListSubHeader></WearListItem
-      >
-      <WearListItem effect="surface"
-        ><ManagerRow
-          icon="status"
-          :label="t(runtime.module.value?.active ? 'runtime.active' : 'runtime.inactive')"
-          :detail="runtime.working.value ? t('runtime.busy') : t('runtime.description')"
-      /></WearListItem>
-      <WearListItem v-if="runtime.module.value?.active" effect="surface"
-        ><ManagerRow
-          icon="refresh"
-          tone="variant"
-          actionable
-          :label="t('runtime.reload')"
-          :disabled="runtime.reloadDisabled.value"
-          @click="runtime.run('reload')"
-      /></WearListItem>
-      <WearListItem effect="surface"
-        ><ManagerRow
-          icon="power"
-          tone="variant"
-          actionable
-          :label="t(runtime.module.value?.active ? 'runtime.unload' : 'runtime.load')"
-          :disabled="runtime.disabled.value"
-          @click="runtime.run(runtime.module.value?.active ? 'unload' : 'load')"
-      /></WearListItem>
-      <WearListItem v-if="runtime.reason.value" class="hm-supporting-text"
-        ><WearText role="bodySmall">{{ runtime.reason.value }}</WearText></WearListItem
-      >
-      <WearListItem v-if="runtime.actionError.value" effect="surface"
-        ><WearAlert tone="error">{{ runtime.actionError.value }}</WearAlert></WearListItem
-      >
-      <WearListItem
         ><WearListSubHeader>{{
-          t("modules.rulesLabel")
+          t("wear.moduleInformation")
         }}</WearListSubHeader></WearListItem
       >
       <WearListItem effect="surface"
         ><ManagerRow
-          icon="tune"
-          actionable
-          :disabled="saving || !sysStore.installState"
-          :label="t('config.moduleDefault')"
-          :detail="
-            screen.draft.default_mode === null
-              ? t('config.inherit')
-              : modeLabels[screen.draft.default_mode]
-          "
-          @click="chooseMode"
+          icon="people"
+          :label="t('modules.authorLabel')"
+          :detail="module.author || t('modules.unknownLabel')"
       /></WearListItem>
-      <CapabilityStatus />
-      <WearListItem
-        v-for="(mode, path) in screen.draft.paths"
-        :key="path"
-        effect="surface"
-        ><ManagerRow
-          icon="file"
-          actionable
-          :disabled="saving || !sysStore.installState"
-          :label="String(path)"
-          :detail="modeLabels[mode]"
-          @click="
-            sysStore.installState &&
-            navigation.open({
-              route: 'path',
-              title: t('config.rulesTitle'),
-              path: String(path),
-              draft: screen.draft,
-            })
-          "
-      /></WearListItem>
-      <WearListItem effect="surface"
-        ><ManagerRow
-          icon="add"
-          actionable
-          :disabled="saving"
-          :label="t('config.addPathRule')"
-          @click="addPath"
-      /></WearListItem>
+      <WearListItem v-if="module.description" effect="surface">
+        <ManagerRow
+          icon="info"
+          :label="t('modules.descriptionLabel')"
+          :detail="module.description"
+        />
+      </WearListItem>
       <WearListItem class="hm-supporting-text"
         ><WearText role="bodySmall">{{ t("config.applyHint") }}</WearText></WearListItem
       >
     </template>
-    <template #edge
+    <template v-if="module" #edge
       ><WearEdgeButton
-        :disabled="saving || !module"
+        :disabled="saving"
         :aria-label="t(saving ? 'common.saving' : 'modules.save')"
         @click="save"
-        ><template #icon><ManagerIcon name="save" /></template></WearEdgeButton
-    ></template>
+        >{{ t(saving ? "common.saving" : "modules.save") }}</WearEdgeButton
+      ></template
+    >
   </WearPage>
 </template>

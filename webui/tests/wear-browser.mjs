@@ -129,7 +129,7 @@ async function click(frame, name) {
     await frame.page().waitForTimeout(250);
     return;
   }
-  if (["Confirm", "Save Config", "Save Changes"].includes(name)) {
+  if (["Save Config", "Save Changes", "Add path rule"].includes(name)) {
     await frame.evaluate(() => {
       const viewport = [...document.querySelectorAll(".wear-list-viewport")].find(
         (element) => !element.closest("[inert]"),
@@ -141,6 +141,13 @@ async function click(frame, name) {
   const control = frame.getByRole("button", { name, exact: true });
   await center(control);
   await control.click();
+}
+
+async function openRules(frame) {
+  const rules = frame.getByRole("button", { name: /^Path Rules / });
+  await center(rules);
+  await rules.click();
+  await settled(frame);
 }
 
 async function settled(frame) {
@@ -210,7 +217,7 @@ try {
     await installButton.click();
     await frame.getByRole("heading", { name: installTitle, exact: true }).waitFor();
     await frame
-      .locator('.wear-navigation-entry[data-active="true"] .hm-manager-text-content')
+      .locator('.wear-navigation-entry[data-active="true"] .wear-surface-detail')
       .filter({ hasText: reason })
       .waitFor();
     assert.deepEqual(errors, []);
@@ -289,26 +296,16 @@ try {
     assert.equal(await selected.isChecked(), true);
     await click(frame, "Back");
     await settled(frame);
-    await click(frame, "Mount Settings");
-    await click(frame, "Module Directory /data/adb/modules");
     const editor = frame.getByRole("textbox", { name: "Module Directory" });
     await editor.fill("  /data/adb/forward-test  ");
-    await click(frame, "Confirm");
-    await frame
-      .getByRole("button", {
-        name: "Module Directory /data/adb/forward-test",
-        exact: true,
-      })
-      .waitFor();
-    await settled(frame);
-    await frame.evaluate(() => history.forward());
-    await editor.waitFor();
+    await editor.press("Enter");
     assert.equal(await editor.inputValue(), "/data/adb/forward-test");
     await editor.fill("/data/adb/uncommitted");
+    await editor.press("Escape");
+    await frame.evaluate(() => history.forward());
+    await selected.waitFor();
     await click(frame, "Back");
     await settled(frame);
-    await frame.evaluate(() => history.forward());
-    await editor.waitFor();
     assert.equal(await editor.inputValue(), "/data/adb/forward-test");
     assert.deepEqual(errors, []);
     await page.close();
@@ -354,6 +351,7 @@ try {
     await frame
       .getByRole("button", { name: "Module default OverlayFS", exact: true })
       .waitFor();
+    await openRules(frame);
     assert.equal(
       await frame
         .getByRole("button", { name: "system/etc/new-rule Magic Mount", exact: true })
@@ -366,6 +364,8 @@ try {
         .count(),
       0,
     );
+    await click(frame, "Back");
+    await settled(frame);
     await click(frame, "Module default OverlayFS");
     await settled(frame);
     const vfs = frame.getByRole("radio", { name: "VFS", exact: true });
@@ -386,12 +386,15 @@ try {
     await frame
       .getByRole("button", { name: "Module default VFS", exact: true })
       .waitFor();
+    await openRules(frame);
     assert.equal(
       await frame
         .getByRole("button", { name: "system/etc/new-rule Magic Mount", exact: true })
         .count(),
       1,
     );
+    await click(frame, "Back");
+    await settled(frame);
     await click(frame, "Save Changes");
     await frame.getByRole("status").filter({ hasText: "Module rules saved" }).waitFor();
     assert.deepEqual(await frame.evaluate(() => window.savedRule), {
@@ -410,12 +413,15 @@ try {
         .count(),
       1,
     );
+    await openRules(frame);
     assert.equal(
       await frame
         .getByRole("button", { name: "system/etc/final-rule VFS", exact: true })
         .count(),
       1,
     );
+    await click(frame, "Back");
+    await settled(frame);
     await click(frame, "Save Changes");
     await frame.waitForFunction(
       () => window.savedRule.rules.paths["system/etc/final-rule"] === "vfs",
@@ -459,13 +465,42 @@ try {
       },
       { method, fail },
     );
-    await frame
-      .locator(".wear-pane[data-active=true] .wear-list-viewport")
-      .evaluate((element) => {
+    const active = frame.locator(".wear-pane[data-active=true]");
+    if (index === 0) {
+      await active.locator(".wear-list-viewport").evaluate((element) => {
         element.scrollTop = element.scrollHeight;
       });
-    await page.waitForTimeout(350);
-    await frame.getByRole("button", { name: "Refresh", exact: true }).click();
+      await page.waitForTimeout(350);
+      await frame.getByRole("button", { name: "Refresh", exact: true }).click();
+    }
+    if (index === 2) {
+      const tools = active.locator(".hm-module-tools");
+      assert.equal(await tools.getByRole("button").count(), 2);
+      await tools.getByRole("button", { name: /^Filter: Active/ }).click();
+      await frame.getByRole("radio", { name: "All", exact: true }).click();
+      await click(frame, "Back");
+      await settled(frame);
+      await tools.getByRole("button", { name: /^Filter: All/ }).waitFor();
+      const touch = await page.context().newCDPSession(page);
+      for (const distance of [35, 80]) {
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: 120, y: 50 }],
+        });
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: 120, y: 50 + distance }],
+        });
+        await active.locator('.wear-refresh-progress[data-pulling="true"]').waitFor();
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+        if (distance === 35)
+          assert.equal(await frame.evaluate(() => window.refreshStarted), false);
+      }
+      await touch.detach();
+    }
     await frame.waitForFunction(
       (method) =>
         window.refreshStarted &&
@@ -473,25 +508,34 @@ try {
         (method === "scanModules" || !window.refreshStores.moduleStore.loading),
       method,
     );
-    const state = await frame
-      .locator(".wear-pane[data-active=true] .wear-screen")
-      .evaluate((screen) => ({
-        busy: screen.getAttribute("aria-busy"),
-        spinner: !!screen.querySelector(".hm-wear-loading"),
-        disabled: screen.querySelector(".wear-screen-edge button").disabled,
-        visibility: [
-          ...screen.querySelectorAll(":scope > :not(.hm-wear-loading)"),
-          ...document.querySelectorAll(".wear-time,.wear-page-indicator"),
-        ].map((element) => getComputedStyle(element).visibility),
-      }));
-    assert.equal(state.busy, "true");
-    assert.equal(state.spinner, true);
-    assert.equal(state.disabled, true);
-    assert.ok(state.visibility.every((value) => value === "hidden"));
+    if (index === 2) {
+      await active.locator('.wear-refresh-overlay[aria-hidden="false"]').waitFor();
+      assert.ok(await active.locator(".wear-refresh-access").isDisabled());
+      assert.ok(await active.locator(".hm-module-card").first().isVisible());
+      await page.screenshot({ path: join(output, "module-refresh.png") });
+    }
+    if (index === 0) {
+      const state = await frame
+        .locator(".wear-pane[data-active=true] .wear-screen")
+        .evaluate((screen) => ({
+          busy: screen.getAttribute("aria-busy"),
+          spinner: !!screen.querySelector(".hm-wear-loading"),
+          disabled: screen.querySelector('[aria-label="Refresh"]').disabled,
+          visibility: [
+            ...screen.querySelectorAll(":scope > :not(.hm-wear-loading)"),
+            ...document.querySelectorAll(".wear-time,.wear-page-indicator"),
+          ].map((element) => getComputedStyle(element).visibility),
+        }));
+      assert.equal(state.busy, "true");
+      assert.equal(state.spinner, true);
+      assert.equal(state.disabled, true);
+      assert.ok(state.visibility.every((value) => value === "hidden"));
+    }
     await frame.evaluate(() => window.finishRefresh());
-    await frame.waitForFunction(
-      () => !document.querySelector(".wear-pane[data-active=true] .hm-wear-loading"),
-    );
+    await active
+      .locator(".hm-wear-loading, .wear-refresh-access:disabled")
+      .waitFor({ state: "detached" });
+    if (index === 2) await active.getByRole("button", { name: /^Filter: All/ }).waitFor();
     assert.equal(
       await frame.getByRole("button", { name: "Refresh", exact: true }).isDisabled(),
       false,
@@ -667,53 +711,37 @@ try {
       );
     }
   }
-  for (const diameter of [192, 240]) {
-    for (const reducedMotion of ["no-preference", "reduce"]) {
-      const { page, frame, errors } = await setup(diameter, 0.6, "en-US", reducedMotion);
-      await selectPage(frame, page, 3);
-      const viewport = frame.locator(
-        '.wear-pane[data-active="true"] .wear-list-viewport',
-      );
-      await viewport.evaluate((element) => {
-        element.scrollTop = element.scrollHeight;
+  for (const diameter of [192, 204, 240]) {
+    const { page, frame, errors } = await setup(diameter, 0.6, "zh-CN");
+    const active = frame.locator(".wear-pane[data-active=true]");
+    const edge = active.locator(".wear-screen-edge button");
+    const viewport = active.locator(".wear-list-viewport");
+    for (const index of [0, 1, 2, 3]) {
+      await selectPage(frame, page, index);
+      const heading = await active.locator(".hm-page-heading").boundingBox();
+      assert.ok(heading.y >= 37.5, `title inside clock clearance: ${heading.y}dp`);
+      await page.screenshot({ path: join(output, `main-${index}-${diameter}.png`) });
+      if (index >= 2) {
+        assert.equal(await active.locator(".wear-screen-edge").count(), 0);
+        continue;
+      }
+      assert.equal(await edge.getAttribute("data-collapsed"), "true");
+      await viewport.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
       });
-      await page.waitForTimeout(350);
-      const samples = await frame.getByRole("button", { name: "Back to top" }).evaluate(
-        (button) =>
-          new Promise((resolve) => {
-            const viewport = button
-              .closest(".wear-screen")
-              .querySelector(".wear-list-viewport");
-            const positions = [viewport.scrollTop];
-            const start = performance.now();
-            button.click();
-            function sample() {
-              positions.push(viewport.scrollTop);
-              if (performance.now() - start < 600) {
-                requestAnimationFrame(sample);
-                return;
-              }
-              resolve(positions);
-            }
-            requestAnimationFrame(sample);
-          }),
-      );
-      assert.ok(samples[0] > 100);
-      assert.equal(samples.at(-1), 0);
-      const intermediate = samples.filter(
-        (position) => position > 0 && position < samples[0],
-      );
-      assert.ok(
-        reducedMotion === "reduce"
-          ? intermediate.length === 0
-          : new Set(intermediate).size >= 5,
-        `back-to-top motion: ${diameter}dp / ${reducedMotion}`,
-      );
-      assert.deepEqual(errors, []);
-      await page.close();
+      await edge.waitFor();
+      assert.ok((await edge.boundingBox()).height >= 48);
+      assert.equal(await frame.locator(".wear-page-indicator").isVisible(), false);
+      await page.screenshot({ path: join(output, `edge-${index}-${diameter}.png`) });
+      await viewport.evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      await edge.waitFor({ state: "hidden" });
     }
+    assert.deepEqual(errors, []);
+    await page.close();
   }
-  console.log("PASS animated back to top and reduced motion at 192/240dp");
+  console.log("PASS scroll-aware edge actions and no reserved edge on modules/info");
 
   {
     const { page, frame, errors } = await setup(240, 0.6);
@@ -750,7 +778,7 @@ try {
       "0",
     );
     const destination = await frame
-      .locator('[data-wear-page-index="1"] .hm-config-card')
+      .locator('[data-wear-page-index="1"] .hm-config-screen .hm-manager-row')
       .first()
       .boundingBox();
     assert.ok(destination.x > 0 && destination.x < 240);
@@ -793,22 +821,27 @@ try {
       await frame
         .getByRole("button", { name: "Default Backend Magic Mount", exact: true })
         .waitFor();
-      await click(frame, "Mount Settings");
+      await settled(frame);
       await click(frame, "Overlay Storage Mode Ext4 image");
       await frame.getByRole("radio", { name: "Tmpfs", exact: true }).click();
       await frame
         .getByRole("button", { name: "Overlay Storage Mode Tmpfs", exact: true })
         .waitFor();
+      await settled(frame);
       const draft = "/data/adb/wear-draft/modules-with-a-long-directory-name-for-testing";
-      await click(frame, "Module Directory /data/adb/modules");
-      await frame.getByRole("textbox", { name: "Module Directory" }).fill(draft);
-      await click(frame, "Confirm");
-      await frame.getByRole("button", { name: `Module Directory ${draft}` }).waitFor();
-      await click(frame, "Back");
+      const directory = frame.getByRole("textbox", { name: "Module Directory" });
+      const beforeEdit = await frame.evaluate(() => window.history.length);
+      await center(directory);
+      await frame.locator(".hm-directory .wear-surface-title").click();
+      assert.ok(await directory.evaluate((el) => el === document.activeElement));
+      await directory.fill(draft);
+      await directory.press("Enter");
+      assert.equal(await frame.evaluate(() => window.history.length), beforeEdit);
+      assert.ok(await directory.evaluate((el) => el !== document.activeElement));
       await selectPage(frame, page, 0);
       await selectPage(frame, page, 1);
-      assert.ok((await frame.locator(".hm-config-card").textContent()).includes(draft));
-      assert.match(await frame.locator(".hm-config-card").textContent(), /Tmpfs/);
+      assert.equal(await directory.inputValue(), draft);
+      assert.match(await frame.locator(".hm-config-screen").textContent(), /Tmpfs/);
       await click(frame, "Save Config");
       await frame
         .getByRole("status")
@@ -818,8 +851,8 @@ try {
       await frame.getByRole("alertdialog").waitFor();
       await frame.evaluate(() => history.back());
       await frame.getByRole("alertdialog").waitFor({ state: "hidden" });
-      assert.ok((await frame.locator(".hm-config-card").textContent()).includes(draft));
-      assert.match(await frame.locator(".hm-config-card").textContent(), /Tmpfs/);
+      assert.equal(await directory.inputValue(), draft);
+      assert.match(await frame.locator(".hm-config-screen").textContent(), /Tmpfs/);
       await frame
         .locator('.wear-pane[data-active="true"] .wear-list-viewport')
         .evaluate((element) => {
@@ -830,15 +863,12 @@ try {
         .locator(".wear-time svg text")
         .evaluate((element) => element.getBoundingClientRect().y);
       assert.ok(clock >= 0, `clipped clock: ${clock}`);
-      const config = frame.locator(".hm-config-card");
-      const icon = await config.locator(".wear-card-metadata").boundingBox();
-      const path = await config.locator(".hm-card-path").boundingBox();
-      assert.ok(path.y >= icon.y + icon.height);
       assert.ok(
-        await config.locator(".hm-card-path").evaluate((element) => {
+        await directory.evaluate((element) => {
           const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
           return (
             element.offsetHeight > lineHeight &&
+            element.scrollHeight <= element.clientHeight + 1 &&
             element.scrollWidth === element.clientWidth
           );
         }),
@@ -868,6 +898,8 @@ try {
         status.locator(".hm-metric-card").first(),
       );
       assert.equal(await hero.getAttribute("data-status"), "abnormal");
+      const badge = hero.locator(".hm-health");
+      await badge.locator(".hm-manager-icon").waitFor();
       const abnormalBackground = await cardBackground(hero);
       assert.notEqual(abnormalBackground, neutralBackground);
       assert.equal(await status.getByText(statusErrors, { exact: true }).count(), 0);
@@ -905,11 +937,16 @@ try {
       });
       await status.getByRole("heading", { name: "Hybrid Mount", exact: true }).waitFor();
       assert.equal(await hero.getAttribute("data-status"), "working");
-      assert.equal(await hero.evaluate((card) => card.tagName), "ARTICLE");
-      assert.equal(await cardBackground(hero), neutralBackground);
+      assert.equal(await badge.locator(".hm-manager-icon").count(), 0);
       assert.equal(
+        await badge.evaluate((el) => getComputedStyle(el).borderRadius.endsWith("%")),
+        false,
+      );
+      assert.equal(await hero.evaluate((card) => card.tagName), "ARTICLE");
+      assert.notEqual(await cardBackground(hero), neutralBackground);
+      assert.match(
         await hero.locator(".hm-hero-version").textContent(),
-        "Hybrid Mount 6.0.0-mock",
+        /v6\.0\.0-mock.*2/,
       );
       const [modules, source] = await Promise.all(
         (await status.locator(".hm-metric-card").all()).map((card) => card.boundingBox()),
@@ -917,9 +954,7 @@ try {
       assert.equal(modules.y, source.y, `metric columns at ${diameter}dp ${locale}`);
       assert.ok(modules.x > 0 && source.x + source.width < diameter);
       const longest =
-        locale === "zh-CN"
-          ? "Ext4 镜像 · Magic Mount · VFS"
-          : "Ext4 image · Magic Mount · VFS";
+        locale === "zh-CN" ? "Ext4 镜像 · Magic · VFS" : "Ext4 image · Magic · VFS";
       const backend = hero.locator(".hm-hero-backend");
       assert.equal(await backend.textContent(), longest);
       const lines = await backend.evaluate((element) =>
@@ -1111,7 +1146,7 @@ try {
       await rowStyle(frame.getByRole("button", { name: "Search modules", exact: true })),
       "rgba(0, 0, 0, 0)",
     );
-    assert.notEqual(await rowStyle(module("000")), "rgba(0, 0, 0, 0)");
+    await module("000").locator(".hm-badge").waitFor();
     assert.ok((await viewport.locator(".wear-virtual-row").count()) < 24);
     await viewport.evaluate((e) => {
       e.scrollTop = e.scrollHeight;
@@ -1142,31 +1177,53 @@ try {
   await frame.getByRole("button", { name: "Load", exact: true }).waitFor();
   await click(frame, "Load");
   await frame.getByRole("button", { name: "Unload", exact: true }).waitFor();
+  await openRules(frame);
   await click(frame, "Add path rule");
   const editor = frame.getByRole("textbox");
   assert.equal(await editor.inputValue(), "");
-  await click(frame, "Confirm");
+  await click(frame, "Add path rule");
   await frame
     .getByRole("alert")
     .filter({ hasText: "Enter a relative file path" })
     .waitFor();
   assert.equal(await editor.getAttribute("aria-invalid"), "true");
   assert.equal(await editor.evaluate((e) => e.form.noValidate), true);
-  await editor.fill("/system/etc/wear-test");
-  await click(frame, "Confirm");
-  await click(frame, "system/etc/wear-test OverlayFS");
-  await page.waitForTimeout(400);
-  await center(frame.getByRole("radio", { name: "Magic Mount", exact: true }));
-  await frame.getByRole("radio", { name: "Magic Mount", exact: true }).click();
-  assert.equal(await frame.getByRole("radio", { name: "Magic Mount" }).isChecked(), true);
+  await frame.getByRole("textbox").fill("/system/etc/wear-test");
+  await click(frame, "Mode OverlayFS");
+  await settled(frame);
+  const magic = frame.getByRole("radio", { name: "Magic Mount", exact: true });
+  await center(magic);
+  await magic.click();
+  await settled(frame);
+  assert.equal(await frame.getByRole("textbox").inputValue(), "/system/etc/wear-test");
+  await click(frame, "Add path rule");
+  await settled(frame);
+  await frame.evaluate(() => history.forward());
+  await editor.waitFor();
+  assert.equal(await editor.inputValue(), "system/etc/wear-test");
+  await frame.getByRole("button", { name: "Mode Magic Mount" }).waitFor();
+  await click(frame, "Back");
+  await settled(frame);
+  await click(frame, "system/etc/wear-test Magic Mount");
+  await settled(frame);
+  assert.equal(await magic.isChecked(), true);
+  const vfs = frame.getByRole("radio", { name: "VFS", exact: true });
+  await center(vfs);
+  await vfs.click();
+  assert.equal(await vfs.isChecked(), true);
   await click(frame, "Back");
   await click(frame, "Back");
-  await center(frame.getByRole("button", { name: /^Hosts Redirect/ }));
-  await frame.getByRole("button", { name: /^Hosts Redirect/ }).click();
+  await click(frame, "Back");
+  await center(module);
+  await module.click();
+  await settled(frame);
+  await openRules(frame);
   assert.equal(
-    await frame.getByRole("button", { name: "system/etc/wear-test Magic Mount" }).count(),
+    await frame.getByRole("button", { name: "system/etc/wear-test VFS" }).count(),
     1,
   );
+  await click(frame, "Back");
+  await settled(frame);
   await click(frame, "Save Changes");
   await frame.getByRole("status").filter({ hasText: "Module rules saved" }).waitFor();
   await click(frame, "Back");

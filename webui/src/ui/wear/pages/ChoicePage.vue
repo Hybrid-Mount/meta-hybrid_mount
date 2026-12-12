@@ -2,7 +2,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { WearRadioGroup, WearRadioButton, WearListItem } from "@hanhanawa/wear-m3e-vue";
-import ManagerText from "../components/ManagerText.vue";
 import WearPage from "../components/WearPage.vue";
 import { useWearNavigation, type WearScreen } from "../navigation";
 
@@ -26,11 +25,15 @@ function choose(value: string | number | undefined) {
     :model-value="selected"
     @update:model-value="choose"
   >
-    <WearPage :title="screen.title" back>
+    <WearPage :title="screen.title">
       <WearListItem v-for="option in screen.options" :key="option.value" effect="content"
-        ><WearRadioButton :value="option.value"
-          ><ManagerText :text="option.label" /></WearRadioButton
-      ></WearListItem>
+        ><WearRadioButton :value="option.value">{{
+          option.label
+        }}</WearRadioButton></WearListItem
+      >
+      <WearListItem v-if="screen.hint" class="hm-supporting-text">{{
+        screen.hint
+      }}</WearListItem>
     </WearPage>
   </WearRadioGroup>
 </template>

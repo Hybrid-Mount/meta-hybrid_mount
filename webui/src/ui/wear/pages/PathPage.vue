@@ -10,7 +10,7 @@ import {
 import { sysStore } from "../../../lib/stores/sysStore";
 import ManagerRow from "../components/ManagerRow.vue";
 import WearPage from "../components/WearPage.vue";
-import { useWearNavigation, type WearScreen } from "../navigation";
+import { modeLabels, useWearNavigation, type WearScreen } from "../navigation";
 
 const props = defineProps<{ screen: Extract<WearScreen, { route: "path" }> }>();
 const { t } = useI18n();
@@ -28,20 +28,13 @@ function remove() {
     :label="screen.title"
     :model-value="screen.draft.paths[screen.path]"
   >
-    <WearPage :title="screen.title" back>
+    <WearPage :title="screen.title">
       <WearListItem
         ><WearText>{{ screen.path }}</WearText></WearListItem
       >
       <WearListItem v-for="mode in sysStore.mountModes" :key="mode" effect="content"
         ><WearRadioButton :value="mode" @change="draft.paths[screen.path] = mode">{{
-          t(
-            {
-              overlay: "config.modeOverlay",
-              magic: "config.modeMagic",
-              vfs: "config.modeVfs",
-              ignore: "config.modeIgnore",
-            }[mode],
-          )
+          t(modeLabels[mode])
         }}</WearRadioButton></WearListItem
       >
       <WearListItem effect="surface"

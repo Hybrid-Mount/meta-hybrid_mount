@@ -17,7 +17,7 @@ onMounted(sysStore.ensureStatusLoaded);
 </script>
 
 <template>
-  <WearPage :title="t('tabs.info')">
+  <WearPage class="hm-info-screen" :title="t('tabs.info')">
     <WearListItem
       ><div class="hm-brand-mark">
         <div class="hm-brand-logo"><DynamicLogo /></div></div

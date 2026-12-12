@@ -8,9 +8,9 @@ import FilterPage from "./FilterPage.vue";
 import SearchPage from "./SearchPage.vue";
 import ModulesPage from "./ModulesPage.vue";
 import ChoicePage from "./ChoicePage.vue";
-import TextPage from "./TextPage.vue";
+import AddPathPage from "./AddPathPage.vue";
+import RulesPage from "./RulesPage.vue";
 import ContributorsPage from "./ContributorsPage.vue";
-import MountConfigPage from "./MountConfigPage.vue";
 import InstallStatusPage from "./InstallStatusPage.vue";
 
 defineProps<{ screen: WearScreen }>();
@@ -24,8 +24,8 @@ defineProps<{ screen: WearScreen }>();
   <SearchPage v-if="screen.route === 'search'" :screen="screen" />
   <ModulesPage v-if="screen.route === 'search-results'" :screen="screen" />
   <ChoicePage v-if="screen.route === 'choice'" :screen="screen" />
-  <TextPage v-if="screen.route === 'text'" :screen="screen" />
+  <AddPathPage v-if="screen.route === 'add-path'" :screen="screen" />
+  <RulesPage v-if="screen.route === 'paths'" :screen="screen" />
   <ContributorsPage v-if="screen.route === 'contributors'" />
-  <MountConfigPage v-if="screen.route === 'mount-config'" />
   <InstallStatusPage v-if="screen.route === 'install-status'" />
 </template>

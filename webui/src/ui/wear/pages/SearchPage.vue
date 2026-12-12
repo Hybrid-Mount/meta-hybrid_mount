@@ -112,7 +112,7 @@ onBeforeUnmount(() => window.clearTimeout(holdTimer));
 </script>
 
 <template>
-  <WearPage :title="screen.title" back @scroll.capture="closeActions">
+  <WearPage :title="screen.title" @scroll.capture="closeActions">
     <WearListItem effect="none">
       <form class="hm-search-form" @submit.prevent="submit(query)">
         <input

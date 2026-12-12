@@ -194,6 +194,11 @@
     "success": "本次挂载已更新"
   },
   "wear": {
+    "deviceModel": "设备型号",
+    "kernelVersion": "内核版本",
+    "mountedModules": "已挂载模块",
+    "mountSource": "挂载源",
+    "tmpfsUnavailable": "当前内核不支持 tmpfs_xattr，无法使用 Tmpfs。",
     "loadFailed": "加载失败",
     "loading": "正在加载…",
     "retry": "重试",

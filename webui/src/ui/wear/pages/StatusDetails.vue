@@ -20,21 +20,21 @@ import WearPage from "../components/WearPage.vue";
 import { useWearNavigation, type WearScreen } from "../navigation";
 
 defineProps<{ screen: Extract<WearScreen, { route: "status" }> }>();
-const { t } = useI18n();
+const { t, te } = useI18n();
 const navigation = useWearNavigation();
 const busy = ref(false);
 const rows = computed(
   () =>
     [
       {
-        icon: "storage",
-        label: t("status.mountSource"),
-        value: sysStore.installState?.mount_source || "-",
+        icon: "watch",
+        label: t(te("wear.deviceModel") ? "wear.deviceModel" : "status.modelLabel"),
+        value: sysStore.device.model || "-",
       },
       {
-        icon: "watch",
-        label: t("status.modelLabel"),
-        value: sysStore.device.model || "-",
+        icon: "memory",
+        label: t(te("wear.kernelVersion") ? "wear.kernelVersion" : "status.kernelLabel"),
+        value: sysStore.systemInfo.kernel || "-",
       },
       {
         icon: "android",
@@ -42,14 +42,14 @@ const rows = computed(
         value: sysStore.device.android || "-",
       },
       {
-        icon: "memory",
-        label: t("status.kernelLabel"),
-        value: sysStore.systemInfo.kernel || "-",
-      },
-      {
         icon: "security",
         label: t("status.selinuxLabel"),
         value: sysStore.systemInfo.selinux || "-",
+      },
+      {
+        icon: "storage",
+        label: t("status.mountSource"),
+        value: sysStore.installState?.mount_source || "-",
       },
     ] as const,
 );
@@ -83,6 +83,7 @@ async function clearGuards() {
 function confirmGuards() {
   navigation.open({
     route: "confirm",
+    tone: "error",
     title: t("status.guardDialogTitle"),
     body: t("status.guardDialogBody"),
     confirmLabel: t("status.guardAction"),
@@ -92,11 +93,16 @@ function confirmGuards() {
 </script>
 
 <template>
-  <WearPage :title="screen.title" back>
+  <WearPage :title="screen.title">
     <template v-if="screen.section === 'system'">
-      <WearListItem v-for="row in rows" :key="row.label" effect="surface"
-        ><ManagerRow :icon="row.icon" :label="row.label" :detail="row.value"
-      /></WearListItem>
+      <WearListItem v-for="row in rows" :key="row.icon" effect="surface">
+        <ManagerRow
+          class="hm-system-row"
+          :icon="row.icon"
+          :label="row.label"
+          :detail="row.value"
+        />
+      </WearListItem>
     </template>
     <template v-if="screen.section === 'mounts'">
       <WearListItem v-if="mountState !== 'active'"
@@ -104,15 +110,20 @@ function confirmGuards() {
           t(mountState === "not-ready" ? "status.notReady" : "status.noActiveMounts")
         }}</WearText></WearListItem
       >
-      <WearListItem v-for="group in groups" :key="group.root" effect="surface"
-        ><ManagerRow
-          icon="folder"
-          :label="group.root"
-          :detail="t('status.mountTargetCount', { count: group.count })"
-      /></WearListItem>
-      <WearListItem v-for="mount in mounts" :key="mount"
-        ><code class="hm-wear-path">{{ mount }}</code></WearListItem
-      >
+      <template v-for="group in groups" :key="group.root">
+        <WearListItem class="hm-supporting-text"
+          >{{ group.root }} ·
+          {{ t("status.mountTargetCount", { count: group.count }) }}</WearListItem
+        >
+        <WearListItem
+          v-for="mount in mounts.filter(
+            (path) => path === group.root || path.startsWith(group.root + '/'),
+          )"
+          :key="mount"
+        >
+          <code class="hm-wear-path">{{ mount }}</code>
+        </WearListItem>
+      </template>
     </template>
     <template v-if="screen.section === 'errors'">
       <WearListItem v-if="!errors.length"

@@ -28,9 +28,8 @@ html.wear-active,
 
 .hm-wear-path {
   display: block;
-  font-family: inherit;
-  font-size: var(--wear-type-body-small-size);
-  font-weight: var(--wear-type-body-small-weight);
+  background: var(--wear-color-surface-container);
+  border-radius: var(--wear-radius-medium);
   overflow-wrap: anywhere;
   padding: calc(8 * var(--wear-unit));
 }
@@ -87,20 +86,20 @@ html.wear-active,
   box-sizing: border-box;
   width: 100%;
   min-height: var(--wear-touch-target);
-  border: calc(1 * var(--wear-unit)) solid var(--wear-color-outline);
-  border-radius: var(--wear-radius-medium);
+  border: 0;
+  border-radius: var(--wear-radius-large);
   padding: calc(12 * var(--wear-unit));
   color: var(--wear-color-on-surface);
   background: var(--wear-color-surface-container);
   font-family: inherit;
   font-variation-settings: inherit;
   font-optical-sizing: inherit;
-  font-size: var(--wear-type-body-medium-size);
+  caret-color: var(--wear-color-primary);
 }
 
-.hm-wear-input:focus-visible {
-  outline: calc(2 * var(--wear-unit)) solid var(--wear-color-primary);
-  outline-offset: calc(-2 * var(--wear-unit));
+.hm-wear-input:focus,
+.hm-directory textarea:focus {
+  outline: none;
 }
 
 .hm-text-input {
@@ -114,6 +113,21 @@ html.wear-active,
   overflow-wrap: anywhere;
 }
 
+.hm-directory textarea {
+  display: block;
+  inline-size: 100%;
+  field-sizing: content;
+  resize: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  overflow-wrap: anywhere;
+  caret-color: var(--wear-color-primary);
+}
+
 .hm-search-form {
   display: flex;
   align-items: center;
@@ -124,11 +138,6 @@ html.wear-active,
   flex: 1;
   min-width: 0;
   height: calc(52 * var(--wear-unit));
-  border: 0;
-  border-radius: var(--wear-radius-large);
-  font-size: var(--wear-type-body-large-size);
-  font-weight: var(--wear-type-body-large-weight);
-  caret-color: var(--wear-color-primary);
   text-overflow: ellipsis;
 }
 
@@ -137,14 +146,29 @@ html.wear-active,
   opacity: 1;
 }
 
-.hm-search-form .hm-wear-input:focus-visible {
-  outline: none;
-}
-
-.hm-search-form .wear-button {
+.hm-search-form .wear-button[data-shape="round"] {
   flex: none;
   width: calc(52 * var(--wear-unit));
   height: calc(52 * var(--wear-unit));
+}
+
+.hm-module-tools .wear-button[data-shape="row"] {
+  --wear-button-container: var(--wear-color-surface-container);
+  --wear-button-label: var(--wear-color-on-surface-variant);
+  flex: 1;
+}
+
+.hm-module-tools .wear-button[data-shape="row"] .wear-button-face {
+  padding-inline: calc(10 * var(--wear-unit));
+}
+
+.hm-module-tools .wear-label {
+  text-wrap: balance;
+}
+
+.hm-module-tools .wear-button[data-shape="round"] {
+  --wear-button-container: var(--wear-color-surface-container-low);
+  --wear-button-icon: var(--wear-color-on-surface-variant);
 }
 
 .hm-search-empty {
@@ -201,32 +225,17 @@ html.wear-active,
   padding: calc(10 * var(--wear-unit));
   color: var(--wear-color-on-primary-container);
   background: var(--wear-color-primary-container);
-  font-size: var(--wear-type-body-small-size);
   text-align: center;
   pointer-events: none;
 }
 
 .hm-manager-app {
   --wear-top-clearance: calc(
-    var(--wear-type-label-medium-size) * var(--wear-type-label-medium-line-height) + 26 *
+    var(--wear-type-label-medium-size) * var(--wear-type-label-medium-line-height) + 20 *
       var(--wear-unit)
   );
   --wear-side-clearance: calc(14 * var(--wear-unit));
   --wear-gap: calc(6 * var(--wear-unit));
-  --wear-type-title: var(--wear-type-title-medium-size);
-  --wear-type-detail: var(--wear-type-label-small-size);
-  --wear-type-body: var(--wear-type-body-medium-size);
-  --wear-type-title-large-weight: 600;
-  --wear-type-title-medium-weight: 500;
-  --wear-type-title-small-weight: 500;
-  --wear-type-label-large-weight: 500;
-  --wear-type-label-medium-weight: 500;
-  --wear-type-label-small-weight: 400;
-  --wear-type-label-medium-tracking: 0;
-  --wear-type-label-small-tracking: 0;
-  --wear-type-body-large-weight: 400;
-  --wear-type-body-medium-weight: 400;
-  --wear-type-body-small-weight: 400;
 }
 
 .hm-manager-app .wear-frame[data-round="false"] {
@@ -236,8 +245,34 @@ html.wear-active,
   );
 }
 
-.hm-module-details .wear-list-track {
-  padding-block-start: calc(var(--wear-top-clearance) + 12 * var(--wear-unit));
+.hm-manager-app .wear-frame[data-round="true"] .hm-manager-screen .wear-list-track {
+  --wear-gap: calc(4 * var(--wear-unit));
+  padding-inline: 5.2%;
+}
+
+.hm-manager-screen code {
+  font-family: inherit;
+}
+
+.hm-page-heading,
+.hm-hero-backend {
+  font-size: var(--wear-type-title-medium-size);
+  line-height: var(--wear-type-title-medium-line-height);
+  font-weight: var(--wear-type-title-medium-weight);
+  letter-spacing: var(--wear-type-title-medium-tracking);
+}
+
+.hm-page-heading {
+  margin: 0;
+  padding-inline: calc(8 * var(--wear-unit));
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.wear-frame[data-round="true"] .hm-page-heading {
+  margin-block: calc(15 * var(--wear-unit)) calc(16 * var(--wear-unit) - var(--wear-gap));
+  padding-inline: 7.3%;
 }
 
 .hm-manager-app .wear-pager:not([data-orientation="vertical"]) > .wear-pane {
@@ -255,43 +290,21 @@ html.wear-active,
   padding-block-end: var(--wear-gap);
 }
 
-/* Fade over the viewport without rasterizing a mask for the scrolling content. */
+/* WearList fades each transformed row, not a fixed band of the viewport. */
 .hm-manager-app .wear-frame[data-round="true"] .wear-list-viewport {
   z-index: 0;
   mask-image: none;
 }
 
-.hm-manager-app .wear-frame[data-round="true"] .wear-list::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    var(--wear-color-background) 5%,
-    transparent 13%,
-    transparent 85%,
-    var(--wear-color-background) 97%
-  );
-}
-
-.hm-manager-app .wear-list-header {
-  min-block-size: calc(48 * var(--wear-unit));
-  padding: calc(16 * var(--wear-unit)) calc(14 * var(--wear-unit))
-    calc(12 * var(--wear-unit));
-  font-size: calc(17 * var(--wear-unit) * var(--wear-font-scale));
-  line-height: calc(21 * var(--wear-unit) * var(--wear-font-scale));
-  font-weight: 500;
-  justify-content: center;
-  text-align: center;
+.hm-manager-screen .wear-list-item[data-effect="surface"] .wear-card-content {
+  opacity: var(--wear-item-content-alpha);
 }
 
 .hm-manager-app .wear-list-header[data-subheader="true"] {
   min-block-size: calc(26 * var(--wear-unit));
   padding-block: calc(8 * var(--wear-unit)) calc(2 * var(--wear-unit));
-  font-size: var(--wear-type-label-small-size);
-  line-height: var(--wear-type-label-small-line-height);
+  justify-content: center;
+  text-align: center;
   color: var(--wear-color-on-surface-variant);
 }
 
@@ -309,7 +322,7 @@ html.wear-active,
 
 .hm-manager-app .hm-manager-row .wear-surface-visual {
   min-block-size: calc(52 * var(--wear-unit));
-  padding: calc(6 * var(--wear-unit)) calc(14 * var(--wear-unit));
+  padding: calc(6 * var(--wear-unit)) calc(12 * var(--wear-unit));
   gap: calc(6 * var(--wear-unit));
   border: 0;
   border-radius: var(--wear-radius-large);
@@ -318,17 +331,9 @@ html.wear-active,
 .hm-manager-app .hm-manager-row :is(.wear-icon, .wear-surface-icon),
 .hm-manager-app .wear-card-metadata .wear-icon,
 .hm-manager-app .wear-selection-main > .wear-icon {
-  width: calc(34 * var(--wear-unit));
-  height: calc(34 * var(--wear-unit));
-  padding: calc(6 * var(--wear-unit));
-  border-radius: calc(10 * var(--wear-unit));
-  background: none;
+  width: calc(20 * var(--wear-unit));
+  height: calc(20 * var(--wear-unit));
   color: inherit;
-}
-
-.hm-manager-app .hm-manager-row[data-icon="module"] :is(.wear-icon, .wear-surface-icon) {
-  background: var(--wear-color-secondary-container);
-  color: var(--wear-color-on-secondary-container);
 }
 
 .hm-manager-app .hm-manager-row .wear-surface-copy {
@@ -336,6 +341,7 @@ html.wear-active,
   min-width: 0;
 }
 
+.hm-manager-app .wear-card .wear-label,
 .hm-manager-app .wear-surface-title {
   font-size: var(--wear-type-label-medium-size);
   line-height: var(--wear-type-label-medium-line-height);
@@ -343,11 +349,15 @@ html.wear-active,
   letter-spacing: var(--wear-type-label-medium-tracking);
 }
 
+.hm-runtime-actions .wear-button .wear-label,
 .hm-manager-app .wear-surface-detail {
   font-size: var(--wear-type-label-small-size);
   line-height: var(--wear-type-label-small-line-height);
   font-weight: var(--wear-type-label-small-weight);
   letter-spacing: var(--wear-type-label-small-tracking);
+}
+
+.hm-manager-app .wear-surface-detail {
   color: var(--wear-color-on-surface-variant);
 }
 
@@ -370,45 +380,22 @@ html.wear-active,
   --wear-button-detail: var(--wear-color-on-error-container);
 }
 
-.hm-manager-app .hm-large-icon :is(.wear-icon, .wear-surface-icon) {
-  width: calc(40 * var(--wear-unit));
-  height: calc(40 * var(--wear-unit));
-  border-radius: calc(12 * var(--wear-unit));
-  padding: calc(8 * var(--wear-unit));
-}
-
-.hm-manager-app .hm-contributor-row .wear-button-icon:has(img) {
-  padding: 0;
-  overflow: hidden;
-}
-
-.hm-contributor-row .wear-button-icon img {
-  object-fit: cover;
-}
-
-.hm-manager-app
-  .hm-manager-row[data-icon="module"][data-tone="variant"]
-  :is(.wear-icon, .wear-surface-icon) {
-  background: var(--wear-color-primary);
-  color: var(--wear-color-on-primary);
-}
-
 .hm-manager-app .hm-wear-line {
   margin-block-start: 0;
 }
 .hm-manager-app .hm-group-start {
   margin-block-start: calc(4 * var(--wear-unit));
 }
-.hm-supporting-text {
+.hm-supporting-text > .wear-list-content {
   padding: calc(4 * var(--wear-unit)) calc(10 * var(--wear-unit));
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .hm-supporting-text a {
   color: var(--wear-color-primary);
 }
 
 .hm-manager-app .hm-wear-input {
-  border: 0;
-  border-radius: var(--wear-radius-large);
   font-size: var(--wear-type-body-large-size);
   line-height: var(--wear-type-body-large-line-height);
   font-weight: var(--wear-type-body-large-weight);
@@ -472,10 +459,41 @@ html.wear-active,
   animation-play-state: paused !important;
 }
 
+.hm-confirm-dialog
+  .wear-alert-dialog[data-icon="true"]
+  .wear-alert-scroll:not(.wear-list) {
+  padding-block: 10%;
+}
 .hm-confirm-dialog .wear-dialog-icon {
   color: var(--wear-color-error);
 }
-.hm-confirm-dialog .wear-alert-confirm {
+.hm-confirm-dialog .wear-dialog-title {
+  text-wrap: balance;
+}
+.hm-confirm-dialog .wear-dialog-body {
+  padding-block-start: calc(7 * var(--wear-unit));
+  color: var(--wear-color-on-surface-variant);
+  text-wrap: balance;
+}
+.hm-confirm-dialog .wear-alert-dismiss {
+  --wear-button-container: var(--wear-color-surface-container-low);
+  --wear-button-icon: var(--wear-color-on-surface-variant);
+}
+.hm-confirm-dialog .wear-alert-actions .wear-alert-dismiss,
+.hm-confirm-dialog .wear-alert-actions .wear-alert-dismiss .wear-button-face {
+  width: calc(54 * var(--wear-unit));
+  height: calc(54 * var(--wear-unit));
+}
+.hm-confirm-dialog .wear-alert-actions .wear-alert-confirm,
+.hm-confirm-dialog .wear-alert-actions .wear-alert-confirm .wear-button-face {
+  width: calc(57 * var(--wear-unit));
+  height: calc(50 * var(--wear-unit));
+}
+.hm-confirm-dialog .wear-alert-actions .wear-button-icon {
+  width: calc(24 * var(--wear-unit));
+  height: calc(24 * var(--wear-unit));
+}
+.hm-confirm-dialog[data-tone="error"] .wear-alert-confirm {
   --wear-button-container: var(--wear-color-error-container);
   --wear-button-label: var(--wear-color-on-error-container);
   --wear-button-icon: var(--wear-color-on-error-container);
@@ -505,67 +523,53 @@ html.wear-active,
   gap: calc(6 * var(--wear-unit));
 }
 
-.hm-manager-app .wear-card .wear-label {
-  font-size: var(--wear-type-label-medium-size);
-  line-height: var(--wear-type-label-medium-line-height);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
+.hm-wear-path,
+.hm-wear-toast,
+.hm-supporting-text,
 .hm-card-detail,
-.hm-card-pair {
-  font-size: calc(12 * var(--wear-unit) * var(--wear-font-scale));
-  line-height: calc(17 * var(--wear-unit) * var(--wear-font-scale));
+.hm-card-pair,
+.hm-hero-version,
+.hm-badge,
+.hm-metadata,
+.hm-runtime p,
+.hm-system-row .wear-surface-detail {
+  font-size: var(--wear-type-body-small-size);
+  line-height: var(--wear-type-body-small-line-height);
+  font-weight: var(--wear-type-body-small-weight);
+  letter-spacing: var(--wear-type-body-small-tracking);
 }
 
 .hm-card-detail {
   color: var(--wear-color-on-surface-variant);
 }
 
-.wear-frame[data-round="true"] .hm-status-screen .wear-list-track {
-  padding-block-start: calc(var(--wear-top-clearance) - 13 * var(--wear-unit));
-}
-
-.hm-manager-app .hm-status-screen .hm-page-heading .wear-list-header {
-  min-block-size: calc(22 * var(--wear-unit));
-  padding-block: 0;
-  font-size: var(--wear-type-title-small-size);
-  line-height: var(--wear-type-title-small-line-height);
-  font-weight: 600;
-}
-
-.wear-frame[data-round="true"] .hm-status-summary {
-  margin-inline: calc(-5 * var(--wear-unit));
-}
-
-.hm-wear-hero {
-  --hm-hero-mark-size: clamp(
-    calc(38 * var(--wear-unit)),
-    calc((var(--wear-screen-diameter) / 4 - 10) * var(--wear-unit)),
-    calc(50 * var(--wear-unit))
-  );
-}
-
 .hm-manager-app .hm-wear-hero .wear-card-face {
-  padding: calc(7 * var(--wear-unit)) calc(10 * var(--wear-unit));
-  padding-inline-end: calc(var(--hm-hero-mark-size) - 4 * var(--wear-unit));
-  border-radius: calc(20 * var(--wear-unit));
+  background: var(--wear-color-primary-container);
+  color: var(--wear-color-on-primary-container);
+  min-block-size: 0;
+  padding: calc(6 * var(--wear-unit)) calc(10 * var(--wear-unit));
 }
 
-.hm-wear-hero[data-status="abnormal"] .wear-card-face {
+.hm-manager-app .hm-wear-hero[data-status="abnormal"] .wear-card-face {
   background: var(--wear-color-error-container);
   color: var(--wear-color-on-error-container);
+}
+
+.hm-health-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(4 * var(--wear-unit));
 }
 
 button.hm-wear-hero:focus-visible .wear-card-face {
   border-color: var(--wear-color-outline);
 }
 
-button.hm-wear-hero .wear-card-face::after {
+button.hm-wear-hero .hm-health-row::after {
   content: "";
-  position: absolute;
-  inset-block-start: calc(11 * var(--wear-unit));
-  inset-inline-end: calc(12 * var(--wear-unit));
+  flex: none;
+  margin-inline-end: calc(3 * var(--wear-unit));
   inline-size: calc(6 * var(--wear-unit));
   block-size: calc(6 * var(--wear-unit));
   border-block-start: calc(2 * var(--wear-unit)) solid currentColor;
@@ -573,7 +577,7 @@ button.hm-wear-hero .wear-card-face::after {
   transform: rotate(45deg);
 }
 
-button.hm-wear-hero:dir(rtl) .wear-card-face::after {
+button.hm-wear-hero:dir(rtl) .hm-health-row::after {
   transform: rotate(-45deg);
 }
 
@@ -581,46 +585,30 @@ button.hm-wear-hero:dir(rtl) .wear-card-face::after {
   gap: calc(2 * var(--wear-unit));
 }
 
-.hm-hero-label {
-  font-size: var(--wear-type-label-medium-size);
-  line-height: var(--wear-type-label-medium-line-height);
-  font-weight: 600;
-}
-
-.hm-hero-backend,
-.hm-hero-version {
-  font-size: calc(11 * var(--wear-unit) * var(--wear-font-scale));
-  line-height: var(--wear-type-label-small-line-height);
-}
-
-.hm-hero-version {
-  margin-block-start: calc(2 * var(--wear-unit));
-}
-
-.hm-hero-mark {
-  position: absolute;
-  inset-inline-end: calc(-7 * var(--wear-unit));
-  inset-block-end: calc(-9 * var(--wear-unit));
-  inline-size: var(--hm-hero-mark-size);
-  block-size: var(--hm-hero-mark-size);
-  color: var(--wear-color-on-surface-variant);
-}
-
-.hm-wear-hero[data-status="working"] .hm-hero-mark {
-  border: calc(3 * var(--wear-unit)) solid currentColor;
-  border-radius: 50%;
-  padding: calc(6 * var(--wear-unit));
-}
-
-.hm-wear-hero[data-status="abnormal"] :is(.wear-card-content, .hm-hero-mark) {
+.hm-wear-hero .wear-card-content {
   color: inherit;
+}
+
+.hm-health .hm-manager-icon {
+  color: var(--wear-color-error);
+  height: calc(12 * var(--wear-unit));
+  width: calc(12 * var(--wear-unit));
+}
+
+.hm-wear-hero[data-status="working"] .hm-health::before {
+  content: "";
+  flex: none;
+  width: calc(6 * var(--wear-unit));
+  height: calc(6 * var(--wear-unit));
+  border-radius: 50%;
+  background: var(--wear-color-primary);
 }
 
 .hm-metrics-grid {
   display: grid;
   grid-template-columns: repeat(
     auto-fit,
-    minmax(min(100%, calc(82 * var(--wear-unit) * var(--wear-font-scale))), 1fr)
+    minmax(min(100%, calc(70 * var(--wear-unit) * var(--wear-font-scale))), 1fr)
   );
   gap: calc(6 * var(--wear-unit));
 }
@@ -628,30 +616,36 @@ button.hm-wear-hero:dir(rtl) .wear-card-face::after {
 .hm-manager-app .hm-metric-card .wear-card-face {
   min-block-size: calc(36 * var(--wear-unit));
   justify-content: center;
-  padding: calc(5 * var(--wear-unit)) calc(6 * var(--wear-unit));
+  padding: calc(4 * var(--wear-unit)) calc(6 * var(--wear-unit));
   border-radius: calc(13 * var(--wear-unit));
 }
 
 .hm-metric-card .hm-card-pair {
-  gap: calc(4 * var(--wear-unit));
+  flex-direction: column-reverse;
+  text-align: center;
+  gap: 0;
   color: var(--wear-color-on-surface);
-  font-size: calc(11 * var(--wear-unit) * var(--wear-font-scale));
-  line-height: var(--wear-type-label-small-line-height);
 }
 
 .hm-metric-card .hm-card-pair strong {
   flex-shrink: 0;
+  font-size: var(--wear-type-title-large-size);
+  line-height: var(--wear-type-title-large-line-height);
+  font-weight: var(--wear-type-title-large-weight);
+  letter-spacing: var(--wear-type-title-large-tracking);
+  max-width: 100%;
 }
 
 .hm-card-pair {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: calc(8 * var(--wear-unit));
+  flex-wrap: wrap;
+  gap: calc(3 * var(--wear-unit));
 }
 
 .hm-card-pair strong {
-  font-weight: 500;
+  font-weight: inherit;
   text-align: end;
   overflow-wrap: anywhere;
   min-width: 0;
@@ -659,10 +653,6 @@ button.hm-wear-hero:dir(rtl) .wear-card-face::after {
 
 .hm-card-pair > span {
   min-width: 0;
-}
-
-.hm-card-path {
-  overflow-wrap: anywhere;
 }
 
 .hm-distribution {
@@ -692,33 +682,6 @@ button.hm-wear-hero:dir(rtl) .wear-card-face::after {
   margin-block-start: calc(6 * var(--wear-unit));
 }
 
-.hm-manager-app .hm-config-card .wear-card-face {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: calc(4 * var(--wear-unit));
-  padding: calc(10 * var(--wear-unit)) calc(14 * var(--wear-unit));
-}
-
-.hm-config-card .wear-card-metadata {
-  grid-area: 1 / 2;
-}
-
-.hm-manager-app .hm-config-card .wear-card-metadata .wear-icon {
-  width: calc(30 * var(--wear-unit));
-  height: calc(30 * var(--wear-unit));
-  padding: calc(5 * var(--wear-unit));
-}
-
-.hm-config-card .wear-label {
-  grid-area: 1 / 1;
-}
-
-.hm-manager-app .hm-config-card .wear-card-content {
-  grid-column: 1 / -1;
-  gap: calc(4 * var(--wear-unit));
-}
-
 .hm-brand-mark {
   display: flex;
   justify-content: center;
@@ -730,8 +693,8 @@ button.hm-wear-hero:dir(rtl) .wear-card-face::after {
 }
 
 .hm-brand-logo {
-  width: calc(80 * var(--wear-unit));
-  height: calc(80 * var(--wear-unit));
+  width: calc(56 * var(--wear-unit));
+  height: calc(56 * var(--wear-unit));
 }
 
 .hm-brand-header {
@@ -746,7 +709,6 @@ button.hm-wear-hero:dir(rtl) .wear-card-face::after {
 
 .hm-brand-header strong.wear-text {
   color: var(--wear-color-primary);
-  font-weight: 600;
 }
 
 .hm-brand-version {
@@ -755,10 +717,184 @@ button.hm-wear-hero:dir(rtl) .wear-card-face::after {
 
 .hm-brand-device {
   padding-block-start: calc(2 * var(--wear-unit));
+}
+
+.hm-info-screen .hm-manager-row .wear-surface-visual {
+  padding-inline: calc(14 * var(--wear-unit));
+  gap: calc(10 * var(--wear-unit));
+}
+
+.hm-info-screen .hm-contributor-row .wear-surface-visual {
+  padding-inline: calc(12 * var(--wear-unit));
+  gap: calc(6 * var(--wear-unit));
+}
+
+.hm-info-screen .hm-contributor-row .wear-button-icon {
+  width: calc(32 * var(--wear-unit));
+  height: calc(32 * var(--wear-unit));
   color: var(--wear-color-on-surface-variant);
-  opacity: 0.8;
+}
+
+.hm-contributor-row .wear-button-icon img {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(10 * var(--wear-unit));
+  object-fit: cover;
+}
+
+.hm-contributor-row .wear-button-icon .hm-manager-icon {
+  width: calc(20 * var(--wear-unit));
+  height: calc(20 * var(--wear-unit));
+}
+
+.hm-contributor-row .wear-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hm-brand-logo .dynamic-logo * {
   animation: none;
+}
+
+.hm-brand-logo .logo-core {
+  filter: none;
+}
+
+.hm-manager-app .hm-manager-row :is(.wear-label, .wear-detail),
+.hm-manager-app .wear-selection :is(.wear-label, .wear-detail) {
+  display: block;
+}
+
+.hm-manager-app .hm-stats-card .wear-card-face {
+  padding: calc(10 * var(--wear-unit));
+  border-radius: var(--wear-radius-medium);
+}
+.hm-stat-row .hm-card-pair {
+  color: var(--wear-color-on-surface);
+}
+.hm-panel,
+.hm-manager-app .hm-module-card .wear-card-face {
+  margin: 0;
+  padding: calc(8 * var(--wear-unit)) calc(12 * var(--wear-unit));
+  background: var(--wear-color-surface-container);
+  color: var(--wear-color-on-surface);
+  border-radius: calc(17 * var(--wear-unit));
+  overflow-wrap: anywhere;
+}
+.hm-manager-app .wear-text[data-variant="body"]:not([data-role]),
+.hm-manager-app .wear-alert .wear-surface-visual,
+.hm-panel,
+.hm-manager-app .hm-module-card .wear-card-face {
+  font-size: var(--wear-type-body-medium-size);
+  line-height: var(--wear-type-body-medium-line-height);
+  font-weight: var(--wear-type-body-medium-weight);
+  letter-spacing: var(--wear-type-body-medium-tracking);
+}
+.hm-manager-app .hm-system-row .wear-surface-visual {
+  padding: calc(8 * var(--wear-unit)) calc(14 * var(--wear-unit));
+}
+.hm-manager-app .hm-system-row .wear-surface-icon {
+  width: calc(26 * var(--wear-unit));
+  height: calc(26 * var(--wear-unit));
+  color: var(--wear-color-on-surface-variant);
+}
+.hm-identity-title strong,
+.hm-system-row .wear-surface-title {
+  font-size: var(--wear-type-title-small-size);
+  line-height: var(--wear-type-title-small-line-height);
+  font-weight: var(--wear-type-title-small-weight);
+  letter-spacing: var(--wear-type-title-small-tracking);
+}
+
+.hm-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: calc(18 * var(--wear-unit));
+  text-align: center;
+  gap: calc(4 * var(--wear-unit));
+  background: var(--wear-color-surface-container-high);
+  color: var(--wear-color-on-surface);
+  border-radius: calc(20 * var(--wear-unit));
+  padding: calc(2 * var(--wear-unit)) calc(7 * var(--wear-unit));
+}
+.hm-badge.hm-health {
+  background: var(--wear-color-surface-container-low);
+  color: var(--wear-color-on-surface);
+}
+.hm-badge[data-mode="overlay"],
+.hm-badge[data-active="true"] {
+  background: var(--wear-color-primary);
+  color: var(--wear-color-on-primary);
+}
+.hm-badge[data-mode="magic"] {
+  background: var(--wear-color-tertiary-container);
+  color: var(--wear-color-on-tertiary-container);
+}
+.hm-badge[data-mode="vfs"] {
+  background: var(--wear-color-secondary-container);
+  color: var(--wear-color-on-secondary-container);
+}
+.hm-blacklisted {
+  background: var(--wear-color-error-container);
+  color: var(--wear-color-on-error-container);
+}
+
+.wear-refresh:has(
+    .wear-refresh-overlay[aria-hidden="false"],
+    .wear-refresh-progress[data-exiting="true"]
+  )
+  .hm-page-heading {
+  opacity: 0;
+}
+
+.hm-manager-app .wear-refresh-progress {
+  inline-size: calc(32 * var(--wear-unit));
+  block-size: calc(32 * var(--wear-unit));
+  translate: 0 calc(min(-4, 62 - var(--wear-refresh-travel)) * var(--wear-unit));
+}
+
+.hm-runtime-actions .wear-button[data-compact="true"] .wear-button-face {
+  padding: calc(3 * var(--wear-unit)) calc(4 * var(--wear-unit));
+  text-align: center;
+  justify-content: center;
+}
+.hm-manager-app .hm-module-card .wear-card-face {
+  min-block-size: var(--wear-touch-target);
+}
+.hm-identity-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--wear-unit));
+  color: var(--wear-color-on-surface);
+}
+.hm-identity-title strong {
+  flex: 1 1 calc(64 * var(--wear-unit));
+}
+.hm-metadata,
+.hm-runtime p {
+  color: var(--wear-color-on-surface-variant);
+  margin: calc(3 * var(--wear-unit)) 0 0;
+}
+.hm-runtime {
+  padding-block-end: 0;
+}
+.hm-runtime-actions {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(58 * var(--wear-unit) * var(--wear-font-scale))), 1fr)
+  );
+  gap: calc(4 * var(--wear-unit));
+}
+.hm-manager-app
+  .wear-frame:has(.wear-pane[data-active="true"] .wear-screen-edge[data-at-end="true"])
+  .wear-page-indicator {
+  visibility: hidden;
 }

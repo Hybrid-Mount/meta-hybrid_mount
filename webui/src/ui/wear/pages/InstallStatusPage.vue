@@ -69,7 +69,7 @@ const rows = computed(
 );
 </script>
 <template>
-  <WearPage :title="t('info.installTitle')" back>
+  <WearPage class="hm-info-screen" :title="t('info.installTitle')">
     <WearListItem v-for="row in rows" :key="row.label" effect="surface"
       ><ManagerRow :icon="row.icon" :label="row.label" :detail="row.value"
     /></WearListItem>
