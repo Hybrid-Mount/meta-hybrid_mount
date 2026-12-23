@@ -6,17 +6,18 @@
 AGENTS.md[SQ5S]: F:定义 AOCI 的模型证据、Overview 验证、批次收尾与恢复规则 | R:- | A:AOCI 仓库接入约定 | S:专门任务顺序由实时 Guide 决定
 CLAUDE.md[SQ5S]: F:规定代码审阅、平台隔离、内核模块加载与熔断、构建发布和验证入口 | R:code:Cargo.toml,code:.dsh/skills/hybrid-mount-overview/SKILL.md | A:- | S:规划之前决定 VFS 可用性，真机行为需要设备证据
 CONTRIBUTING.md[SQ4T]: F:规定双平台问题模板、日志脱敏、以 dev 为基础的贡献流程和改动验证要求 | R:code:USAGE_NOTICE.md,code:docs/README_ZH.md,code:THIRD_PARTY.md | A:- | S:-
-Cargo.toml[FV7T]: F:定义 Rust 工作区、主程序包及 Lua、ELF、平台依赖与发布优化 | R:code:xtask/Cargo.toml,code:tools/notify/Cargo.toml,code:src/main.rs | A:hybrid-mount | S:主包继承工作区禁止 unwrap 等调用的 lint，Lua 5.5 使用随包源码编译
+Cargo.toml[FV7T]: F:定义主程序与工具工作区、Rust 版本元数据、Lua 和平台依赖以及发布优化 | R:code:xtask/Cargo.toml,code:tools/notify/Cargo.toml,code:src/main.rs | A:hybrid-mount | S:主包继承禁止 unwrap 等调用的工作区 lint，Lua 5.5 随源码构建，发布时移除符号表
 LICENSE[SG3L]: F:收录主仓库在 GPL 第三版下的版权、复制、修改与分发条件 | R:- | A:- | S:-
 README.md[SB5T]: F:介绍安装、分层路径规则、VFS 严格模式和 Lua 自定义挂载入口 | R:code:module/config.toml,code:module/vfs/README.md,code:docs/VFS_CLI.md | A:- | S:-
 THIRD_PARTY.md[SG4T]: F:记录 NoMount、Magic Mount、Mountify 与随附开发指南的来源、改编范围和分发许可 | R:code:module/vfs/src/PROVENANCE,code:module/lkm/README.md,code:LICENSE | A:- | S:WebUI 的 StatusCard 保留上游 GPL 许可
 USAGE_NOTICE.md[SR4T]: F:说明模块对系统挂载行为的影响及异常时禁用或卸载后重启的恢复路径 | R:code:README.md | A:- | S:-
-changelog.md[SV4L]: F:按发布版本保存功能变更、修复、测试和维护记录，供升级和回归定位 | R:code:cliff.toml | A:- | S:-
+changelog.md[SV4L]: F:按版本汇总正式与候选发布的功能、修复及其他提交说明，为两个更新渠道提供更新日志 | R:code:cliff.toml,code:.github/workflows/release.yml,code:update.json,code:update-wear.json | A:- | S:-
 cliff.toml[FV4T]: F:配置 git-cliff 的标签和提交分组、清理规则及预发布警示 | R:code:.github/workflows/release.yml,code:changelog.md | A:- | S:-
 clippy.toml[FQ3T]: F:为测试代码启用 Clippy 的 expect 和 unwrap 测试例外 | R:code:Cargo.toml | A:- | S:-
 module.yaml[FV4T]: F:声明 KernelSU 模块目录中的稳定 ID、版本之外的目录元数据及最低 API | R:code:docs/KERNELSU_MODULES.md,code:README.md | A:- | S:-
 rust-toolchain.toml[FV4T]: F:选择 nightly Rust 工具链并提供格式、lint 和自建 Android 标准库所需组件 | R:code:xtask/src/main.rs | A:- | S:riscv64 没有预编译标准库，保留 rust-src
-update.json[FV4T]: F:向模块更新消费者提供当前版本、递增版本号、ZIP 和 changelog URL | R:code:xtask/src/main.rs,code:.github/workflows/release.yml | A:- | S:-
+update-wear.json[FV5T]: F:为穿戴版模块提供版本名、版本码、Wear 专用安装包和更新日志地址 | R:code:xtask/src/main.rs,code:.github/workflows/release.yml,code:update.json | A:version,versionCode,zipUrl,changelog | S:两种包共用版本码，穿戴版下载地址使用带 _Wear 的原始附件名
+update.json[FV5T]: F:向普通版模块更新客户端提供正式版本、版本码、普通 ZIP 地址和共享更新日志 | R:code:xtask/src/main.rs,code:.github/workflows/release.yml,code:update-wear.json | A:version,versionCode,zipUrl,changelog | S:普通版与穿戴版更新清单分开，日志均指向 dev 分支
 
 ===/<repository>/.cargo/===
 config.toml[FV4T]: F:将 cargo xtask 映射到工作区 xtask 包的 Cargo 运行入口 | R:code:xtask/Cargo.toml | A:cargo xtask | S:-
@@ -573,7 +574,7 @@ main.rs[EV4T]: F:解析通知工具的产物目录、发布标签和话题参数
 LICENSE[SG3M]: F:记录 WebUI 的 Apache 2.0 许可、版权及分发条款 | R:- | A:- | S:-
 eslint.config.js[FQ4T]: F:组合 TypeScript 与 Vue 的扁平检查规则，约束类型导入和未使用变量，为两种界面设置模板例外 | R:code:webui/package.json | A:默认导出 ESLint 配置数组 | S:原生组件 slot 例外仅适用于 MD3 目录
 index.html[EU4T]: F:声明 WebView 挂载节点和视口，并经 flavor 别名入口加载应用 | R:code:webui/src/entry.ts,code:webui/vite.config.ts | A:- | S:-
-package.json[FV5T]: F:声明 WebUI 的 Vue 与界面依赖、构建工具版本、开发预览、静态检查和测试命令 | R:code:webui/vite.config.ts,code:webui/eslint.config.js,code:webui/tests/wear-browser.mjs | A:dev,build,lint,test,typecheck,test:wear | S:最低 Node 版本为 24，指定 pnpm 11.22.0。常规测试串行执行 Vitest 和类型检查，Wear 浏览器测试单独运行
+package.json[FV5T]: F:声明普通与穿戴版前端依赖、Node 与 pnpm 要求及构建、静态检查和测试命令 | R:code:webui/vite.config.ts,code:.github/workflows/lints.yml | A:dev,build,lint,test,typecheck,test:wear | S:常规测试串行执行 Vitest 和 Vue 类型检查，穿戴端浏览器交互由独立脚本运行
 prettier.config.js[FQ3T]: F:统一 WebUI Prettier 的行宽、引号、分号、尾逗号和换行处理 | R:code:webui/package.json | A:- | S:-
 tsconfig.app.json[FV4T]: F:描述 Vue DOM 应用源码的严格类型检查、Vite 类型和增量缓存位置 | R:code:webui/tsconfig.json | A:- | S:-
 tsconfig.json[FV3T]: F:以项目引用组合浏览器应用和 Node 构建工具的 TypeScript 检查 | R:code:webui/tsconfig.app.json,code:webui/tsconfig.node.json | A:- | S:-

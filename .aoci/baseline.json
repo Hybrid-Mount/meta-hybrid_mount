@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T16:06:06Z",
-  "updated_at": "2026-12-23T23:44:44Z",
+  "updated_at": "2026-12-23T23:53:12Z",
   "files": {
     ".cargo/config.toml": {
       "role": "index",
@@ -2411,15 +2411,15 @@
     },
     "Cargo.lock": {
       "role": "observe",
-      "sha256": "e806e5f766745318590efc45ec37be691e54a30d1fd8a238c1c54578036bad13",
-      "size": 65438,
-      "normalized_sha256": "7ff49d9253c0b63839e8e3cc9a78e1d50ddb1918954e57613797b041c4d25184"
+      "sha256": "08905a10ff8cacfe45648bfb9d4a049204de7e140aa6e2a56a268eed848b1820",
+      "size": 65081,
+      "normalized_sha256": "74fb942e0876c335a7bb8733483f7219894c82e2fca3c5282128ef3096d11439"
     },
     "Cargo.toml": {
       "role": "index",
-      "sha256": "53dc5412b12a9ad98ae53f31e67fa967d115b96958bac9227af93597e847324b",
+      "sha256": "4d7978ae87621fa4793b2ea8013bd7fbc0bcd222f6a60c5bec163362319ee417",
       "size": 1896,
-      "normalized_sha256": "cc17f0f3874a1a31a2540c7c5b9f743b4fd0685218b763bff59d3fd89a83232a"
+      "normalized_sha256": "3f5f0edd77b99b7c623a6bd8358257ac2ea1e15ef6c73902f0d9dd4d1151da06"
     },
     "LICENSE": {
       "role": "index",
@@ -2447,9 +2447,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "4108fa2f81ba8c4dc8fbfd16bd952083331747774a2f933dcf60fd8f93eb48f1",
-      "size": 148060,
-      "normalized_sha256": "4108fa2f81ba8c4dc8fbfd16bd952083331747774a2f933dcf60fd8f93eb48f1"
+      "sha256": "f57592ffa9396b8b295db3b6a15f6857c4fa3a3d8c81d258395c1c29da0f5f91",
+      "size": 148596,
+      "normalized_sha256": "f57592ffa9396b8b295db3b6a15f6857c4fa3a3d8c81d258395c1c29da0f5f91"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -2471,9 +2471,9 @@
     },
     "changelog.md": {
       "role": "index",
-      "sha256": "deb7363bc971971519c96a19da5df02a1d42c15348a271fb6f0b5948d62c6a43",
-      "size": 63581,
-      "normalized_sha256": "b689489f630c663dd3df02baa804b36fd74f6a18783b15aeacdefaf4c7ca8a7e"
+      "sha256": "917a9be7c43f20efacd0449a2d98ae5090579cb3b14974d74f62850a2732779a",
+      "size": 107284,
+      "normalized_sha256": "88803dc716a0db2aa940c6004afaeb418dcfa56f77a493198f10fb0cc592f9ef"
     },
     "cliff.toml": {
       "role": "index",
@@ -4119,11 +4119,17 @@
       "size": 1101,
       "normalized_sha256": "c9bf2bafd8b48adc8748ff0fcc493f103a210001d6370e9a14dac0b8fb92ce53"
     },
+    "update-wear.json": {
+      "role": "index",
+      "sha256": "b5db80fe353a272e3bd3c846b51f9a37e2212ac6610bd56a8df2a00ede5abb91",
+      "size": 283,
+      "normalized_sha256": "a278a2b47d9a7475d70b48ba60d85ad3d2112a9d78882ad3c75b6f96e89aadb0"
+    },
     "update.json": {
       "role": "index",
-      "sha256": "02c0f82126756665169c57afe38b0c79ad70bcce88076430ea2c7a9827423d6e",
+      "sha256": "25e160a779a0aa62ebef92ebf7c3c26e84bc9d84cbccd68142dd75b85a069f71",
       "size": 278,
-      "normalized_sha256": "3f96a0555c000c99a9348df2e61dd0abf14f1cbaffe18b78557de7f57c198c71"
+      "normalized_sha256": "c86e3b92b5270d818f272f5fababf81419bb485f9e385524ae0956e04b4fe77c"
     },
     "webui/.gitignore": {
       "role": "index",
@@ -4157,15 +4163,15 @@
     },
     "webui/package.json": {
       "role": "index",
-      "sha256": "634fe11bd3bc62ea0646eee3001a577a4bee6756a485f1fb45af2716b815daff",
+      "sha256": "56e5b8edde77efbac76ec779e1d6f5b354969e5ceec856a8bcd9259583a2e617",
       "size": 1354,
-      "normalized_sha256": "7991925cbb6f1da33743e11037202143add2f34565021f8161a1ce85a0783749"
+      "normalized_sha256": "3ed9832f08ae3dbfd0b595f7dfaaaa9788dad95f3665fa317b66f40bfc8a1184"
     },
     "webui/pnpm-lock.yaml": {
       "role": "observe",
-      "sha256": "f17804272d4d7fea4b5de09318c95357ac518f76493b8a12a6e7c13e80802924",
-      "size": 75002,
-      "normalized_sha256": "4b7d2e2a62bc50e1970d7192d8fff2ec243e5a0e25b43c96b7008eff4ce886ba"
+      "sha256": "8dade56132b00cc59159d450520c4c5093e39175c9da6587341ddfd45b20c684",
+      "size": 75166,
+      "normalized_sha256": "342524b805dd4823c6989b4fd16b73c12725571b7dc728026501594b10812265"
     },
     "webui/prettier.config.js": {
       "role": "index",
