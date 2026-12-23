@@ -187,6 +187,19 @@ fn nomount_23_is_available_without_hybridmount() {
 }
 
 #[test]
+fn nomount_24_accepts_a_build_suffix_and_rejects_unknown_versions() {
+    for version in ["24", "24 (840)", "25", "240", "hm1"] {
+        let report = summarize_channel(
+            KeyringChannel::Nomount,
+            Some(version.into()),
+            ModulePresence::Loadable,
+            Ok((Vec::new(), Vec::new())),
+        );
+        assert_eq!(report.responds, matches!(version, "24" | "24 (840)"));
+    }
+}
+
+#[test]
 fn unrecognized_provider_requires_presence_or_a_protocol_reply() {
     use crate::errors::Error;
 
@@ -203,8 +216,8 @@ fn unrecognized_provider_requires_presence_or_a_protocol_reply() {
     assert!(is_unrecognized_provider(
         false,
         Err(Error::VfsUnsupportedVersion {
-            found: "24".into(),
-            supported: "20,21,22,23".into(),
+            found: "25".into(),
+            supported: NOMOUNT_VERSIONS.join(","),
         }),
     ));
 }

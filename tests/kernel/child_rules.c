@@ -44,6 +44,7 @@ struct hybridmount_rule {
     unsigned int target_uid;
     unsigned long v_ino;
     unsigned short child_len,flags;
+    unsigned char d_type;
     const char *name;
     struct path r_path, native_path;
     struct hybridmount_dir_node *parent_dir,*this_dir;

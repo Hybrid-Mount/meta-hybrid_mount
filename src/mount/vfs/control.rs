@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::backend::{KeyringKernel, parse_version_response, rule_format};
+use super::backend::{KeyringKernel, negotiate_format, parse_version_response};
 use super::protocol::{self, EncodedRule, ListedRule, NmCommand, RuleFormat, UidScope};
 use super::sys::KeyringChannel;
 use crate::errors::{Error, Result};
@@ -153,7 +153,9 @@ where
         let found = self.version().map_err(|err| Error::VfsUnavailable {
             reason: format!("{err}; use 'hybrid-mount vfs doctor' to diagnose or 'hybrid-mount vfs load' to load explicitly"),
         })?;
-        self.format = rule_format(self.transport.channel(), &found)?;
+        self.format = negotiate_format(self.transport.channel(), &found, |request| {
+            self.transport.exchange(request)
+        })?;
         Ok(found)
     }
 
@@ -164,8 +166,11 @@ where
     {
         protocol::paginate(
             |cursor| {
-                self.transport
-                    .exchange(&protocol::build_list_payload(command, cursor)?)
+                self.transport.exchange(&protocol::build_list_payload(
+                    command,
+                    cursor,
+                    self.format,
+                )?)
             },
             parse,
         )
@@ -220,7 +225,7 @@ where
                 for (path, rule) in expected {
                     let confirmed = listed.as_ref().is_some_and(|rows| {
                         rows.iter().any(|row| {
-                            row.scope == *scope
+                            self.format.matches_scope(*scope, row.scope)
                                 && row.virtual_path.as_bytes() == path
                                 && row.real_path.as_bytes() == rule.real_path
                                 && row.flags & (protocol::FLAG_WHITEOUT | protocol::FLAG_OPAQUE)
@@ -241,7 +246,7 @@ where
                 for path in paths {
                     let confirmed = listed.as_ref().is_some_and(|rows| {
                         !rows.iter().any(|row| {
-                            row.scope == *scope
+                            self.format.matches_scope(*scope, row.scope)
                                 && row.virtual_path.as_bytes() == path
                                 && !protocol::is_derived_parent(row.flags, &row.real_path)
                         })

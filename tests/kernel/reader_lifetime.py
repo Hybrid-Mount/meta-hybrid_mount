@@ -17,7 +17,7 @@ for name in [
     "hm_dir_get", "hm_dir_put", "__hybridmount_get_rule_info",
     "hybridmount_get_rule_info_uid", "hybridmount_get_rule_info",
     "hybridmount_actor_proxy", "hm_cached_inode_matches", "hybridmount_hijacked_lookup",
-    "hybridmount_hijacked_iterate_dir", "hm_d_revalidate_common",
+    "hm_native_dir_eof", "hm_iterate_filtered", "hm_hijacked_dir_llseek", "hybridmount_hijacked_iterate_dir", "hm_d_revalidate_common",
     "hm_native_dops",
     "hm_dir_iterate_dir",
 ]:
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix="hm-readers-") as temporary:
         str(ROOT / "tests/kernel/reader_lifetime.c"), "-o", str(executable),
     ], check=True)
     failures = []
-    for mode in ["lookup", "iterate", "revalidate", "held-iterate", "proxy-iterate", "proxy-iterate-error"]:
+    for mode in ["lookup", "iterate", "revalidate", "held-iterate", "proxy-iterate", "proxy-iterate-error", "proxy-iterate-eof", "proxy-iterate-full", "proxy-iterate-hidden", "dir-seek"]:
         result = subprocess.run([str(executable), mode], timeout=30)
         if result.returncode:
             failures.append(mode)

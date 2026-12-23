@@ -201,20 +201,19 @@ fn invalid_arguments_fail_before_contacting_provider() {
 }
 
 #[test]
-fn oversized_later_record_rejects_entire_command() {
-    let path = format!("/{}", "x".repeat(4060));
+fn long_records_reach_provider_negotiation_but_oversized_paths_fail_early() {
+    let long = format!("/{}", "x".repeat(239)).repeat(17);
+    assert!(command(&["rule", "add", "/v", "/r", &long, "/source"]).is_ok());
+    assert!(command(&["rule", "del", &long]).is_ok());
+
+    let path = format!("/{}", "x".repeat(4095));
     assert_eq!(
         command(&["rule", "add", "/v", "/r", &path, "/source"])
             .unwrap_err()
             .exit_code(),
         2
     );
-    assert_eq!(
-        command(&["rule", "del", &format!("/{}", "x".repeat(4062))])
-            .unwrap_err()
-            .exit_code(),
-        2
-    );
+    assert_eq!(command(&["rule", "del", &path]).unwrap_err().exit_code(), 2);
     assert_eq!(
         normalize_path(&format!("/{}", "x".repeat(4095)), Path::new("/work"))
             .unwrap_err()

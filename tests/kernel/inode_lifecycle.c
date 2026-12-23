@@ -27,6 +27,8 @@ typedef unsigned int uid_t;
 #define IDMAP_CALL idmap,
 #define IDMAP_PATH(path) (path).mnt->idmap,
 #define EACCES 13
+#define EPERM 1
+#define LOOKUP_RENAME_TARGET 8
 #define ENOENT 2
 #define ECHILD 10
 #define ELOOP 40
@@ -113,6 +115,7 @@ struct file { int refs, f_flags; const void *f_cred; void *private_data; struct 
 static void fput(struct file *file) { --file->refs; }
 static struct file *get_file(struct file *file) { ++file->refs; return file; }
 static struct inode *file_inode(struct file *file) { return file->inode; }
+static void i_size_write(struct inode *inode, loff_t size) { inode->size = size; }
 static loff_t i_size_read(struct inode *inode) { return inode->size; }
 static struct file backing_opens[8];
 static int backing_open_count;
@@ -268,7 +271,6 @@ static struct inode *spliced_inode;
 static void hybridmount_hijack_dentry_ops(struct inode *inode, struct dentry *dentry, bool injected) {
     if (injected) protected_dentry = dentry;
 }
-static void d_add(struct dentry *dentry, struct inode *inode) { dentry->inode = inode; }
 static struct dentry *d_splice_alias(struct inode *inode, struct dentry *dentry) {
     assert(inode && inode->i_private);
     assert(protected_dentry == dentry);
@@ -404,10 +406,15 @@ static void lookup_case(const char *mode) {
     if (!strcmp(mode, "race") || !strcmp(mode, "race-dying")) exchange_mode = 2;
     if (!strcmp(mode, "retired")) exchange_mode = 4;
     if (node.v_inode || exchange_mode == 2) node.inode_users = 1;
-    struct dentry *result = hybridmount_resolve_rule_dentry(&dir, &target, &node, 0);
+    struct dentry *result = hybridmount_resolve_rule_dentry(&dir, &target, &node, 0,
+        !strcmp(mode, "rename-target") ? LOOKUP_RENAME_TARGET : 0);
     assert(!early_publications);
-    if (!strcmp(mode, "dying") || !strcmp(mode, "race-dying") ||
-        !strcmp(mode, "retired") || delete_after_lookup || fail_allocation) {
+    if (!strcmp(mode, "rename-target")) {
+        assert(result == ERR_PTR(-EPERM) && !spliced && !allocations && !path_refs);
+    } else if (fail_allocation) {
+        assert(result == ERR_PTR(-ENOMEM) && !spliced && path_refs == 0);
+    } else if (!strcmp(mode, "dying") || !strcmp(mode, "race-dying") ||
+        !strcmp(mode, "retired") || delete_after_lookup) {
         assert(result == ERR_PTR(-ENODATA) && !spliced && path_refs == 0);
     } else if (!strcmp(mode, "whiteout")) {
         assert(result == NULL && !spliced && !allocations && path_refs == 0);
@@ -451,8 +458,13 @@ int main(int argc, char **argv) {
         assert(!hm_open(&proxy, &other) && backing_open_count == 2);
         assert(other.private_data != first.private_data);
         assert(hm_llseek(&first, 4, SEEK_SET) == 4);
-        assert(hm_llseek(&second, -10, SEEK_END) == 20);
-        assert(hm_llseek(&first, 0, SEEK_HOLE) == 30);
+        assert(proxy.size == 30);
+        backing.size = 42;
+        assert(hm_llseek(&second, -22, SEEK_END) == 20 && proxy.size == 42);
+        backing.size = 31;
+        assert(hm_llseek(&first, 0, SEEK_HOLE) == 31 && proxy.size == 31);
+        backing.size = 50;
+        assert(hm_llseek(&other, 0, SEEK_HOLE) == 50 && proxy.size == 50);
         assert(second.f_pos == 20 && info->read_file->f_pos == 0);
         assert(backing_open_count == 3 && backing_opens[2].refs == 0);
         hm_release(&proxy, &first);
@@ -535,6 +547,7 @@ int main(int argc, char **argv) {
         real_dir.locked = true;
         assert(hm_dir_lookup(&proxy, &target, 0) == ERR_PTR(-EAGAIN));
         real_dir.locked = false;
+        assert(hm_dir_lookup(&proxy, &target, LOOKUP_RENAME_TARGET) == ERR_PTR(-EPERM));
         assert(hm_dir_lookup(&proxy, &target, 0) == NULL);
         assert(!real_dir.locked);
         struct hm_inode_info *child_info = spliced_inode->i_private;
@@ -545,6 +558,7 @@ int main(int argc, char **argv) {
         real.i_op = &hm_dir_iops;
         assert(hm_dir_lookup(&proxy, &target, 0) == ERR_PTR(-ELOOP));
         child.inode = NULL;
+        target.inode = NULL;
         assert(hm_dir_lookup(&proxy, &target, 0) == NULL && !target.inode);
         puts("PASS: backing lookup publishes a destination proxy and rejects nested proxies");
     } else if (!strcmp(mode, "cached-uid-directory")) {

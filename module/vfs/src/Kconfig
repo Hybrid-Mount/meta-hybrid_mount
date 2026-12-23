@@ -4,6 +4,7 @@
 
 config HYBRIDMOUNT
 	tristate "Hybrid Mount VFS Path Redirection Subsystem"
+	select KEYS
 	default y
 	help
 	  Hybrid Mount's VFS path redirection subsystem. It injects, hides and

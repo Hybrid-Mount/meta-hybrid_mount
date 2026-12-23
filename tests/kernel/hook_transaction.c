@@ -34,11 +34,12 @@ static struct module ours, backing;
 struct inode; struct dentry; struct file; struct dir_context;
 struct inode_operations {
     struct dentry *(*lookup)(struct inode *,struct dentry *,unsigned int);
+    int (*link)(struct dentry *,struct inode *,struct dentry *);
     int (*unlink)(struct inode *,struct dentry *);
     int (*rmdir)(struct inode *,struct dentry *);
     int (*rename)(struct inode *,struct dentry *,struct inode *,struct dentry *,unsigned int);
 };
-struct file_operations { struct module *owner; int (*iterate_shared)(struct file *,struct dir_context *); int (*iterate)(struct file *,struct dir_context *); };
+struct file_operations { struct module *owner; long (*llseek)(struct file *, long, int); int (*iterate_shared)(struct file *,struct dir_context *); int (*iterate)(struct file *,struct dir_context *); };
 struct super_operations { int (*drop_inode)(struct inode *); void (*evict_inode)(struct inode *); };
 struct export_operations {
     int (*encode_fh)(struct inode *,u32 *,int *,struct inode *);
@@ -111,11 +112,13 @@ static struct hm_iop *hm_get_hm_iop(const struct inode_operations *ops) {
 static struct hm_fop *hm_get_hm_fop(const struct file_operations *ops) { return NULL; }
 static struct hm_sop *hm_get_hm_sop(const struct super_operations *ops) { return installed_sop && ops==&installed_sop->fake_sop ? installed_sop : NULL; }
 static struct dentry *hybridmount_hijacked_lookup(struct inode *i,struct dentry *d,unsigned int flags) { return NULL; }
+static long hm_hijacked_dir_llseek(struct file *f, long offset, int whence) { return offset; }
 static int hybridmount_hijacked_iterate_dir(struct file *f,struct dir_context *c) { return 0; }
 static int hybridmount_hijacked_drop_inode(struct inode *i) { return 0; }
 static void hybridmount_hijacked_evict_inode(struct inode *i) {}
 static int hm_xattr_get(void) { return 0; }
 static int hm_xattr_set(void) { return 0; }
+static int native_link(struct dentry *old, struct inode *dir, struct dentry *new) { return 9; }
 static int native_remove(struct inode *dir, struct dentry *dentry) { return 7; }
 static int native_rename(struct inode *old_dir, struct dentry *old,
                          struct inode *new_dir, struct dentry *new, unsigned int flags) { return 8; }
@@ -133,10 +136,13 @@ int main(int argc,char **argv) {
     if (mode==18) {
         iop.unlink = iop.rmdir = native_remove;
         iop.rename = native_rename;
+        iop.link = native_link;
         assert(hybridmount_hijack_dir_ops(&node,&inode)==0);
         installed_iop = node.iop;
         struct inode fake = {.i_op=&hm_file_iops};
         struct dentry real = {.inode=&inode}, proxy = {.inode=&fake}, absent = {0};
+        assert(inode.i_op->link(&proxy,&inode,&absent)==-EPERM);
+        assert(inode.i_op->link(&real,&inode,&absent)==9);
         assert(inode.i_op->unlink(&inode,&proxy)==-EPERM);
         assert(inode.i_op->rmdir(&inode,&proxy)==-EPERM);
         assert(inode.i_op->rename(&inode,&proxy,&inode,&real,0)==-EPERM);

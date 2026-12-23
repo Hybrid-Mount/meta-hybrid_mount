@@ -145,6 +145,7 @@ struct hybridmount_rule {
     u16 r_len;
     u16 child_len;
     u16 flags;
+    unsigned char d_type;
 
     struct hybridmount_dir_node *parent_dir;
     struct list_head list_node;
@@ -731,7 +732,7 @@ static inline int hm_call_iterate(struct file *file, struct dir_context *ctx, co
 {
     if (fop->iterate_shared)
         return fop->iterate_shared(file, ctx);
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#ifdef HM_HAVE_ITERATE
     else if (fop->iterate)
         return fop->iterate(file, ctx);
 #endif
@@ -753,7 +754,7 @@ static inline struct hm_fop *hm_get_hm_fop(const struct file_operations *fop) {
     if (unlikely(!fop)) return NULL;
     if (fop->iterate_shared == hybridmount_hijacked_iterate_dir)
         return container_of(fop, struct hm_fop, fake_fop);
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#ifdef HM_HAVE_ITERATE
     if (fop->iterate == hybridmount_hijacked_iterate_dir)
         return container_of(fop, struct hm_fop, fake_fop);
 #endif

@@ -8,7 +8,7 @@ use crate::mount::vfs::sys::{self, KeyringChannel, PageBuffer};
 
 /// Hybrid Mount protocol versions.
 pub const SUPPORTED_VERSIONS: &[&str] = &["hm1"];
-pub const NOMOUNT_VERSIONS: &[&str] = &["20", "21", "22", "23"];
+pub const NOMOUNT_VERSIONS: &[&str] = &["20", "21", "22", "23", "24"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VfsProvider {
@@ -43,7 +43,7 @@ pub struct KeyringKernel {
 
 impl KeyringKernel {
     pub fn new(channel: KeyringChannel) -> Result<Self> {
-        let page = PageBuffer::new().map_err(Error::Io)?;
+        let page = PageBuffer::new(protocol::PAYLOAD_LEN).map_err(Error::Io)?;
         Ok(Self {
             page,
             channel,
@@ -68,7 +68,7 @@ impl KeyringKernel {
 
     pub fn require_supported(&mut self) -> Result<String> {
         let version = self.version()?;
-        self.format = rule_format(self.channel, &version)?;
+        self.format = negotiate_format(self.channel, &version, |request| self.exchange(request))?;
         Ok(version)
     }
 
@@ -79,7 +79,7 @@ impl KeyringKernel {
     {
         protocol::paginate(
             |cursor| {
-                let page = protocol::build_list_payload(command, cursor)?;
+                let page = protocol::build_list_payload(command, cursor, self.format)?;
                 self.exchange(&page)
             },
             parse,
@@ -91,24 +91,28 @@ impl KeyringKernel {
         self.list(NmCommand::GetUids, protocol::parse_uids)
     }
 
-    /// Sends one payload page and returns the page the kernel wrote back.
+    /// Reuse the aligned mapping for smaller requests after a multipage probe.
     pub(crate) fn exchange(&mut self, request: &[u8]) -> Result<Vec<u8>> {
-        let page = self.page.as_mut_slice();
-        if page.len() != request.len() {
+        let len = request.len();
+        let limit = match self.channel {
+            KeyringChannel::Hybridmount => protocol::PAYLOAD_LEN,
+            KeyringChannel::Nomount => protocol::MULTIPAGE_LEN,
+        };
+        if !(protocol::PAYLOAD_LEN..=limit).contains(&len) {
             return Err(Error::VfsProtocol {
-                detail: format!(
-                    "request length {} does not match page length {}",
-                    request.len(),
-                    page.len()
-                ),
+                detail: format!("invalid request length {len} for {:?}", self.channel),
             });
         }
+        if self.page.as_mut_slice().len() < len {
+            self.page = PageBuffer::new(limit).map_err(Error::Io)?;
+        }
+        let page = &mut self.page.as_mut_slice()[..len];
         page.copy_from_slice(request);
         if self.channel == KeyringChannel::Nomount {
             page[..8].copy_from_slice(&protocol::NOMOUNT_MAGIC.to_le_bytes());
         }
-        sys::add_key(&mut self.page, self.channel).map_err(Error::Io)?;
-        Ok(self.page.as_mut_slice().to_vec())
+        sys::add_key(page, self.channel).map_err(Error::Io)?;
+        Ok(page.to_vec())
     }
 }
 
@@ -199,8 +203,27 @@ pub(super) fn rule_format(channel: KeyringChannel, version: &str) -> Result<Rule
         KeyringChannel::Hybridmount => RuleFormat::HybridMount,
         KeyringChannel::Nomount if base == "22" => RuleFormat::Nomount22,
         KeyringChannel::Nomount if base == "23" => RuleFormat::Nomount23,
+        KeyringChannel::Nomount if base == "24" => RuleFormat::Nomount24 { multipage: false },
         KeyringChannel::Nomount => RuleFormat::NomountLegacy,
     })
+}
+
+/// Only probe with GET_VERSION. A failed write may already have applied records.
+pub(super) fn negotiate_format(
+    channel: KeyringChannel,
+    version: &str,
+    exchange: impl FnOnce(&[u8]) -> Result<Vec<u8>>,
+) -> Result<RuleFormat> {
+    let format = rule_format(channel, version)?;
+    if !matches!(format, RuleFormat::Nomount24 { .. }) {
+        return Ok(format);
+    }
+    let mut probe = protocol::build_payload(NmCommand::GetVersion, 0, &[])?;
+    probe.resize(protocol::MULTIPAGE_LEN, 0);
+    let multipage = exchange(&probe)
+        .and_then(|reply| protocol::parse_version(&reply))
+        .is_ok_and(|reply| reply == version);
+    Ok(RuleFormat::Nomount24 { multipage })
 }
 
 /// Opens the provider selected by the same read-only probe used by boot and status.

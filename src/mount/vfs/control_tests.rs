@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use super::*;
 
 struct Scripted {
+    channel: KeyringChannel,
     replies: VecDeque<Result<Vec<u8>>>,
     requests: Vec<Vec<u8>>,
 }
@@ -12,6 +13,7 @@ struct Scripted {
 impl Scripted {
     fn new(replies: Vec<Result<Vec<u8>>>) -> Self {
         Self {
+            channel: KeyringChannel::Hybridmount,
             replies: replies.into(),
             requests: Vec::new(),
         }
@@ -19,6 +21,10 @@ impl Scripted {
 }
 
 impl Transport for Scripted {
+    fn channel(&self) -> KeyringChannel {
+        self.channel
+    }
+
     fn exchange(&mut self, request: &[u8]) -> Result<Vec<u8>> {
         self.requests.push(request.to_vec());
         self.replies
@@ -52,6 +58,79 @@ fn rules_page(rules: &[(&EncodedRule, u32)], cursor: u32) -> Result<Vec<u8>> {
 
 fn word(page: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes(page[offset..offset + 4].try_into().unwrap())
+}
+
+#[test]
+fn nomount_24_probes_multipage_and_confirms_global_opaque_rules() {
+    let version = page(NmCommand::GetVersion, 0, 0, b"24 (840)").unwrap();
+    let mut record = vec![0; 24];
+    record[0] = (protocol::FLAG_OPAQUE | protocol::FLAG_VIRTUAL_DIR | 1) as u8;
+    record[20] = 2;
+    record.extend_from_slice(b"/v");
+    let mut transport = Scripted::new(vec![
+        Ok(version.clone()),
+        Ok(version),
+        page(NmCommand::AddRule, 0, 26, &[0; 26]),
+        page(NmCommand::GetList, 0, 3 << 20, &record),
+        page(NmCommand::GetList, 0, u32::MAX, &[]),
+        page(NmCommand::DelRule, 0, 20, &[0; 20]),
+        page(NmCommand::GetList, 0, u32::MAX, &record),
+    ]);
+    transport.channel = KeyringChannel::Nomount;
+    let mut controller = Controller::new(transport);
+    assert_eq!(controller.require_supported().unwrap(), "24 (840)");
+    let scope = UidScope::new(0, u32::MAX, 0, 0);
+    let add = Mutation::Add {
+        rules: vec![rule("/v", "", protocol::FLAG_OPAQUE)],
+        scope,
+    };
+    assert!(controller.mutate(&add).unwrap().ok);
+    // A retained opaque rule is still present, even with normalized endpoints.
+    let delete = Mutation::Delete {
+        paths: vec![b"/v".to_vec()],
+        scope,
+    };
+    assert!(!controller.mutate(&delete).unwrap().ok);
+    let requests = &controller.transport.requests;
+    assert_eq!(requests[0].len(), protocol::PAYLOAD_LEN);
+    assert_eq!(requests[1].len(), protocol::MULTIPAGE_LEN);
+    assert_eq!(word(&requests[1], 8), NmCommand::GetVersion as u32);
+    assert_eq!(
+        word(&requests[2], 28),
+        protocol::FLAG_OPAQUE | protocol::FLAG_VIRTUAL_DIR
+    );
+    assert_eq!(word(&requests[2], 36), u32::MAX);
+    assert_eq!(requests[3].len(), protocol::MULTIPAGE_LEN);
+    assert_eq!(word(&requests[4], 20), 3 << 20);
+    assert_eq!(word(&requests[5], 32), u32::MAX);
+}
+
+#[test]
+fn nomount_24_falls_back_only_during_the_read_only_probe() {
+    let mut transport = Scripted::new(vec![
+        page(NmCommand::GetVersion, 0, 0, b"24"),
+        Err(Error::msg("extended descriptor unsupported")),
+        page(NmCommand::GetUids, 0, u32::MAX, &42_u32.to_le_bytes()),
+    ]);
+    transport.channel = KeyringChannel::Nomount;
+    let mut controller = Controller::new(transport);
+    controller.require_supported().unwrap();
+    assert_eq!(controller.list_uids().unwrap(), [42]);
+    assert_eq!(
+        controller.transport.requests[2].len(),
+        protocol::PAYLOAD_LEN
+    );
+    assert!(
+        !controller
+            .format
+            .matches_scope(UidScope::new(0, u32::MAX, 1, 2), 0.into())
+    );
+    let oversized = Mutation::Add {
+        rules: vec![rule("/first", "/r", 0), rule(&"/x".repeat(2040), "/r", 0)],
+        scope: 0.into(),
+    };
+    assert!(controller.mutate(&oversized).is_err());
+    assert_eq!(controller.transport.requests.len(), 3);
 }
 
 #[test]

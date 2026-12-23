@@ -18,18 +18,37 @@ pub enum RuleFormat {
     NomountLegacy,
     Nomount22,
     Nomount23,
+    Nomount24 {
+        multipage: bool,
+    },
 }
 
 impl RuleFormat {
     const fn supports_uid_ranges(self) -> bool {
-        matches!(self, Self::Nomount22 | Self::Nomount23)
+        matches!(
+            self,
+            Self::Nomount22 | Self::Nomount23 | Self::Nomount24 { .. }
+        )
     }
 
     const fn extra_bytes(self) -> usize {
+        if self.supports_uid_ranges() { 12 } else { 0 }
+    }
+
+    pub const fn payload_len(self) -> usize {
         match self {
-            Self::Nomount22 | Self::Nomount23 => 12,
-            _ => 0,
+            Self::Nomount24 { multipage: true } => MULTIPAGE_LEN,
+            _ => PAYLOAD_LEN,
         }
+    }
+
+    // New v24 kernels fold the unrestricted range into the global rule.
+    // Earlier v24 kernels still store the explicit endpoints.
+    pub fn matches_scope(self, requested: UidScope, listed: UidScope) -> bool {
+        requested == listed
+            || (matches!(self, Self::Nomount24 { .. })
+                && requested == UidScope::new(0, u32::MAX, 0, 0)
+                && listed == 0.into())
     }
 
     fn write_uid_range(self, out: &mut Vec<u8>, scope: UidScope) {
@@ -48,7 +67,7 @@ impl RuleFormat {
     fn check_scope(self, scope: UidScope) -> Result<()> {
         if scope.range.is_some() && !self.supports_uid_ranges() {
             return Err(Error::VfsProtocol {
-                detail: "UID ranges and exclusions require NoMount protocol 22 or 23".into(),
+                detail: "UID ranges and exclusions require NoMount protocol 22, 23 or 24".into(),
             });
         }
         if self == Self::Nomount22
@@ -98,7 +117,11 @@ impl From<u32> for UidScope {
 }
 
 pub const PAYLOAD_LEN: usize = 4096;
-pub const BUFFER_LEN: usize = 4068;
+// NoMount v24 accepts up to 1 MiB. Use its 64 KiB probe/list size for
+// bounded batches as well. Each individual path must still fit PATH_MAX.
+pub const MULTIPAGE_LEN: usize = 64 * 1024;
+const HEADER_LEN: usize = 28;
+pub const BUFFER_LEN: usize = PAYLOAD_LEN - HEADER_LEN;
 pub const RULE_HEADER_LEN: usize = 12;
 /// u32 uid followed by a u16 path length and the path bytes.
 pub const DEL_HEADER_LEN: usize = 6;
@@ -153,7 +176,14 @@ impl EncodedRule {
     }
 
     fn write_record(&self, out: &mut Vec<u8>, scope: UidScope, format: RuleFormat) {
-        out.extend_from_slice(&self.flags.to_le_bytes());
+        // NoMount treats OPAQUE alone as a backed directory and requires a
+        // real path. HM's .replace is a pathless virtual directory.
+        let flags = if matches!(format, RuleFormat::Nomount24 { .. }) && self.flags == FLAG_OPAQUE {
+            FLAG_OPAQUE | FLAG_VIRTUAL_DIR
+        } else {
+            self.flags
+        };
+        out.extend_from_slice(&flags.to_le_bytes());
         // ADD_RULE reads each record's uid, not the payload's target_uid.
         out.extend_from_slice(&scope.uid.to_le_bytes());
         format.write_uid_range(out, scope);
@@ -188,12 +218,22 @@ pub fn encode_rule(rule: &VfsRule) -> Result<EncodedRule> {
 }
 
 pub fn build_payload(cmd: NmCommand, target_uid: u32, buffer: &[u8]) -> Result<Vec<u8>> {
-    if buffer.len() > BUFFER_LEN {
+    build_batch(cmd, target_uid, buffer, RuleFormat::HybridMount)
+}
+
+fn build_batch(
+    cmd: NmCommand,
+    target_uid: u32,
+    buffer: &[u8],
+    format: RuleFormat,
+) -> Result<Vec<u8>> {
+    let capacity = format.payload_len() - HEADER_LEN;
+    if buffer.len() > capacity {
         return Err(Error::VfsProtocol {
-            detail: format!("buffer {} exceeds {BUFFER_LEN}", buffer.len()),
+            detail: format!("buffer {} exceeds {capacity}", buffer.len()),
         });
     }
-    let mut page = vec![0_u8; PAYLOAD_LEN];
+    let mut page = vec![0_u8; (HEADER_LEN + buffer.len()).max(PAYLOAD_LEN)];
     page[0..8].copy_from_slice(&MAGIC.to_le_bytes());
     page[8..12].copy_from_slice(&(cmd as u32).to_le_bytes());
     page[12..16].copy_from_slice(&target_uid.to_le_bytes());
@@ -217,29 +257,34 @@ pub fn build_add_rule_payloads_for(
     let scope = scope.into();
     format.check_scope(scope)?;
     let uid = scope.uid;
+    let capacity = format.payload_len() - HEADER_LEN;
     let mut payloads = Vec::new();
     let mut buffer: Vec<u8> = Vec::new();
     for rule in rules {
-        if format != RuleFormat::HybridMount && rule.flags & FLAG_OPAQUE != 0 {
+        if !matches!(
+            format,
+            RuleFormat::HybridMount | RuleFormat::Nomount24 { .. }
+        ) && rule.flags & FLAG_OPAQUE != 0
+        {
             return Err(Error::VfsProtocol {
-                detail: "Hybrid Mount opaque directory rules require the hybridmount provider"
-                    .into(),
+                detail: "opaque directory rules require hybridmount or NoMount protocol 24".into(),
             });
         }
         let record_len = rule.record_len() + format.extra_bytes();
-        if record_len > BUFFER_LEN {
+        if record_len > capacity || rule.virtual_path.len() >= 4096 || rule.real_path.len() >= 4096
+        {
             return Err(Error::VfsProtocol {
                 detail: format!("single rule needs {record_len} bytes"),
             });
         }
-        if buffer.len() + record_len > BUFFER_LEN {
-            payloads.push(build_payload(NmCommand::AddRule, uid, &buffer)?);
+        if buffer.len() + record_len > capacity {
+            payloads.push(build_batch(NmCommand::AddRule, uid, &buffer, format)?);
             buffer.clear();
         }
         rule.write_record(&mut buffer, scope, format);
     }
     if !buffer.is_empty() {
-        payloads.push(build_payload(NmCommand::AddRule, uid, &buffer)?);
+        payloads.push(build_batch(NmCommand::AddRule, uid, &buffer, format)?);
     }
     Ok(payloads)
 }
@@ -257,17 +302,18 @@ pub fn build_del_rule_payloads_for(
     let scope = scope.into();
     format.check_scope(scope)?;
     let uid = scope.uid;
+    let capacity = format.payload_len() - HEADER_LEN;
     let mut payloads = Vec::new();
     let mut buffer: Vec<u8> = Vec::new();
     for path in paths {
         let record_len = DEL_HEADER_LEN + format.extra_bytes() + path.len();
-        if record_len > BUFFER_LEN {
+        if record_len > capacity || path.len() >= 4096 {
             return Err(Error::VfsProtocol {
                 detail: format!("single del rule needs {record_len} bytes"),
             });
         }
-        if buffer.len() + record_len > BUFFER_LEN {
-            payloads.push(build_payload(NmCommand::DelRule, uid, &buffer)?);
+        if buffer.len() + record_len > capacity {
+            payloads.push(build_batch(NmCommand::DelRule, uid, &buffer, format)?);
             buffer.clear();
         }
         buffer.extend_from_slice(&uid.to_le_bytes());
@@ -276,7 +322,7 @@ pub fn build_del_rule_payloads_for(
         buffer.extend_from_slice(path);
     }
     if !buffer.is_empty() {
-        payloads.push(build_payload(NmCommand::DelRule, uid, &buffer)?);
+        payloads.push(build_batch(NmCommand::DelRule, uid, &buffer, format)?);
     }
     Ok(payloads)
 }
@@ -397,24 +443,23 @@ pub struct ListedRule {
     pub real_path: String,
 }
 
-/// A listing request carries no records; `arg1` is the index to resume from.
-pub fn build_list_payload(cmd: NmCommand, cursor: u32) -> Result<Vec<u8>> {
+/// Echo the provider cursor verbatim, including v24's bucket and skip count.
+pub fn build_list_payload(cmd: NmCommand, cursor: u32, format: RuleFormat) -> Result<Vec<u8>> {
     let mut page = build_payload(cmd, 0, &[])?;
+    page.resize(format.payload_len(), 0);
     page[20..24].copy_from_slice(&cursor.to_le_bytes());
     Ok(page)
 }
 
-/// The response's `data_size` bytes, bounded by the fixed buffer.
+/// Limit reads to the returned mapping even on 32-bit targets.
 fn response_body(payload: &[u8]) -> Result<&[u8]> {
     let len = read_data_size(payload)? as usize;
-    if len > BUFFER_LEN {
-        return Err(Error::VfsProtocol {
-            detail: format!("response claims {len} bytes, exceeding {BUFFER_LEN}"),
-        });
-    }
-    payload.get(28..28 + len).ok_or_else(|| Error::VfsProtocol {
-        detail: format!("response is too short for its {len} byte body"),
-    })
+    payload
+        .get(HEADER_LEN..)
+        .and_then(|body| body.get(..len))
+        .ok_or_else(|| Error::VfsProtocol {
+            detail: format!("response is too short for its {len} byte body"),
+        })
 }
 
 /// `GET_LIST` records plus the index of the next rule. Unlike the batch commands, `arg1`

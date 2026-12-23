@@ -234,8 +234,8 @@ struct hybridmount_proxy_ctx {
     struct dir_context ctx;
     struct dir_context *orig_ctx;
     struct hybridmount_dir_node *dir_node;
+    bool stopped;
     bool emitted;
-    bool uid_blocked;
     uid_t fsuid;
 };
 
@@ -245,7 +245,8 @@ static HM_ACTOR_RET hybridmount_actor_proxy(struct dir_context *ctx, const char 
     struct hybridmount_proxy_ctx *proxy = container_of(ctx, struct hybridmount_proxy_ctx, ctx);
     HM_ACTOR_RET ret;
 
-    if (proxy->dir_node && !proxy->uid_blocked) {
+    if (proxy->dir_node && namelen > 0 &&
+        !(name[0] == '.' && (namelen == 1 || (namelen == 2 && name[1] == '.')))) {
         u32 hash = full_name_hash((const void *)(unsigned long)HYBRIDMOUNT_MAGIC_SIG, name, namelen);
         if ((READ_ONCE(proxy->dir_node->bloom_mask) & (1ULL << (hash & 63))) &&
             hybridmount_get_rule_info_uid(proxy->dir_node, name, namelen, hash, NULL, false, proxy->fsuid)) {
@@ -257,6 +258,7 @@ static HM_ACTOR_RET hybridmount_actor_proxy(struct dir_context *ctx, const char 
     proxy->orig_ctx->pos = proxy->ctx.pos;
     ret = proxy->orig_ctx->actor(proxy->orig_ctx, name, namelen, offset, ino, d_type);
     proxy->ctx.pos = proxy->orig_ctx->pos;
+    proxy->stopped = ret != HM_ACTOR_CONTINUE;
     proxy->emitted = true;
 
     return ret;
@@ -269,7 +271,7 @@ static inline void hybridmount_emit_virtual_children(struct dir_context *ctx, st
 	u32 id;
 	int srcu_idx;
 
-	if (!dir_node || hybridmount_is_uid_blocked(fsuid)) return;
+	if (!dir_node) return;
 	if (!hm_is_virtual_pos(ctx->pos)) ctx->pos = hm_pack_pos(0);
 	srcu_idx = srcu_read_lock(&hybridmount_srcu);
 	children = srcu_dereference(dir_node->children, &hybridmount_srcu);
@@ -289,7 +291,7 @@ static inline void hybridmount_emit_virtual_children(struct dir_context *ctx, st
 					continue;
 				}
 				if (!(rule->flags & HM_FLAG_WHITEOUT) && !dir_emit(ctx, hm_get_child_name(rule), rule->child_len, rule->v_ino,
-						(rule->flags & HM_FLAG_IS_DIR) ? DT_DIR : DT_REG)) break;
+						(rule->flags & HM_FLAG_IS_DIR) ? DT_DIR : rule->d_type)) break;
 			}
 			ctx->pos = hm_pack_pos(id + 1);
 		}
@@ -347,7 +349,9 @@ static bool hm_cached_inode_matches(struct hm_inode_info *info, const struct hm_
            info->r_path.mnt == rule->backing_path.mnt;
 }
 
-static struct dentry *hybridmount_resolve_rule_dentry(struct inode *dir, struct dentry *dentry, struct hybridmount_dir_node *dir_node, u32 hash)
+static struct dentry *hybridmount_resolve_rule_dentry(struct inode *dir, struct dentry *dentry,
+                                                       struct hybridmount_dir_node *dir_node, u32 hash,
+                                                       unsigned int flags)
 {
     struct hm_inode_info *prealloc_info = NULL;
     struct inode *splice_inode = NULL, *prealloc_inode = NULL;
@@ -363,6 +367,10 @@ static struct dentry *hybridmount_resolve_rule_dentry(struct inode *dir, struct 
         goto unlock_out;
     if (rule_info.flags & HM_FLAG_WHITEOUT)
         goto resolve_rule;
+    if (flags & LOOKUP_RENAME_TARGET) {
+        res = ERR_PTR(-EPERM);
+        goto unlock_out;
+    }
     if (rule_info.this_dir && (splice_inode = smp_load_acquire(&rule_info.this_dir->v_inode))) {
         struct hm_inode_info *cached;
         if (splice_inode == (struct inode *)-1L || !(splice_inode = igrab(splice_inode)))
@@ -397,11 +405,15 @@ resolve_rule:
 
     if (rule_info.flags & HM_FLAG_WHITEOUT) {
         hybridmount_hijack_dentry_ops(dir, dentry, true);
-        d_add(dentry, NULL); res = NULL;
+        d_drop(dentry); res = NULL;
         goto unlock_out;
     }
 
-    if (likely(prealloc_inode && ((rule_info.flags & HM_FLAG_VIRTUAL_DIR) || rule_info.r_path.dentry))) {
+    if (unlikely(!prealloc_inode)) {
+        res = ERR_PTR(-ENOMEM);
+        goto unlock_out;
+    }
+    if (likely((rule_info.flags & HM_FLAG_VIRTUAL_DIR) || rule_info.r_path.dentry)) {
         if (rule_info.this_dir && !(target_node = hm_dir_get(rule_info.this_dir)))
             goto unlock_out;
         /* Publish only a fully initialized inode. A competing creator owns
@@ -488,7 +500,7 @@ static struct dentry *hybridmount_hijacked_lookup(struct inode *dir, struct dent
     hash = full_name_hash((const void *)(unsigned long)HYBRIDMOUNT_MAGIC_SIG, dentry->d_name.name, dentry->d_name.len);
     if (!(READ_ONCE(dir_node->bloom_mask) & (1ULL << (hash & 63)))) goto do_real_lookup;
     if ((is_blocked = hybridmount_is_uid_blocked(current_fsuid().val))) goto do_real_lookup;
-    res = hybridmount_resolve_rule_dentry(dir, dentry, dir_node, hash);
+    res = hybridmount_resolve_rule_dentry(dir, dentry, dir_node, hash, flags);
     if (res != ERR_PTR(-ENODATA)) goto out;
 
 do_real_lookup:
@@ -510,12 +522,68 @@ out:
     return res;
 }
 
+/* EROFS and SquashFS use byte offsets. Other filesystems may use opaque
+ * cookies, so wait for a pass with no progress before switching streams. */
+static bool hm_native_dir_eof(struct file *file, loff_t before, loff_t after)
+{
+    struct inode *inode = file_inode(file);
+    unsigned long magic = inode->i_sb->s_magic;
+
+    if (after == before) return true;
+    if (magic == SQUASHFS_MAGIC
+#if defined(EROFS_SUPER_MAGIC_V1) && BITS_PER_LONG == 64
+        || magic == EROFS_SUPER_MAGIC_V1
+#endif
+    ) return after >= i_size_read(inode);
+    return false;
+}
+
+/* A pass containing only filtered entries must not look like EOF to getdents.
+ * A proxy needs iterate_dir's backing inode lock, a hooked file already holds it. */
+static int hm_iterate_filtered(struct file *file, struct dir_context *ctx,
+                               const struct file_operations *orig_fop,
+                               struct hybridmount_dir_node *node, uid_t fsuid)
+{
+    struct hybridmount_proxy_ctx proxy = {
+        .ctx.actor = hybridmount_actor_proxy, .ctx.pos = ctx->pos,
+        .orig_ctx = ctx, .dir_node = node, .fsuid = fsuid,
+    };
+    for (;;) {
+        loff_t before = ctx->pos;
+        int res;
+        if (orig_fop) {
+            res = hm_call_iterate(file, &proxy.ctx, orig_fop);
+        } else {
+            file->f_pos = before;
+            res = iterate_dir(file, &proxy.ctx);
+        }
+        ctx->pos = proxy.ctx.pos;
+        if (res < 0 || proxy.stopped) return res;
+        if (hm_native_dir_eof(file, before, ctx->pos)) {
+            ctx->pos = hm_pack_pos(0);
+            hybridmount_emit_virtual_children(ctx, node, fsuid);
+            return res;
+        }
+        if (proxy.emitted) return res;
+    }
+}
+
+static loff_t hm_hijacked_dir_llseek(struct file *file, loff_t offset, int whence)
+{
+    const struct hm_fop *ops = hm_get_hm_fop(file->f_op);
+
+    if (whence == SEEK_CUR && !offset && hm_is_virtual_pos(file->f_pos))
+        return file->f_pos;
+    if (whence == SEEK_SET && hm_is_virtual_pos(offset))
+        return vfs_setpos(file, offset, LLONG_MAX);
+    return ops && ops->orig_fop->llseek ? ops->orig_fop->llseek(file, offset, whence) : -EINVAL;
+}
+
 static int hybridmount_hijacked_iterate_dir(struct file *file, struct dir_context *ctx)
 {
     struct hm_fop *hm_fop;
     struct hybridmount_dir_node *dir_node;
     const struct file_operations *orig_fop;
-    struct hybridmount_proxy_ctx proxy_ctx = { .ctx.actor = hybridmount_actor_proxy };
     uid_t fsuid = current_fsuid().val;
     bool is_blocked = hybridmount_is_uid_blocked(fsuid);
     int res = 0;
@@ -531,16 +599,7 @@ static int hybridmount_hijacked_iterate_dir(struct file *file, struct dir_contex
         goto out;
     }
     if (is_blocked || !READ_ONCE(dir_node->bloom_mask)) goto do_real_iterate;
-    proxy_ctx.ctx.pos = ctx->pos;
-    proxy_ctx.orig_ctx = ctx;
-    proxy_ctx.dir_node = dir_node;
-    proxy_ctx.uid_blocked = is_blocked;
-    proxy_ctx.fsuid = fsuid;
-    res = hm_call_iterate(file, &proxy_ctx.ctx, orig_fop);
-    ctx->pos = proxy_ctx.ctx.pos;
-    if (res < 0 || proxy_ctx.emitted) goto out;
-    ctx->pos = hm_pack_pos(0);
-    hybridmount_emit_virtual_children(ctx, dir_node, fsuid);
+    res = hm_iterate_filtered(file, ctx, orig_fop, dir_node, fsuid);
     goto out;
 
 do_real_iterate:
@@ -614,6 +673,22 @@ static int hm_permission(IDMAP_ARG struct inode *inode, int mask)
     return inode_permission(IDMAP_PATH(info->r_path) d_inode(info->r_path.dentry), mask);
 }
 
+static void hm_sync_inode_size(struct inode *proxy, struct inode *backing)
+{
+    loff_t size = i_size_read(backing);
+
+    if (i_size_read(proxy) == size) return;
+#if BITS_PER_LONG == 32 && defined(CONFIG_SMP)
+    /* Serialize writers to the 32-bit i_size seqcount. */
+    spin_lock(&proxy->i_lock);
+    size = i_size_read(backing);
+    i_size_write(proxy, size);
+    spin_unlock(&proxy->i_lock);
+#else
+    i_size_write(proxy, size);
+#endif
+}
+
 static int hm_open(struct inode *inode, struct file *file)
 {
     struct hm_inode_info *info = inode->i_private;
@@ -640,6 +715,7 @@ static int hm_open(struct inode *inode, struct file *file)
          info->r_path.dentry->d_sb->s_magic == F2FS_SUPER_MAGIC);
     real_file = cacheable ? smp_load_acquire(&info->read_file) : NULL;
     if (real_file && real_file->f_cred == file->f_cred) {
+        hm_sync_inode_size(inode, file_inode(real_file));
         file->private_data = get_file(real_file);
         return 0;
     }
@@ -647,6 +723,7 @@ static int hm_open(struct inode *inode, struct file *file)
     real_file = dentry_open(&info->r_path, (file->f_flags & ~(O_CREAT | O_EXCL | O_NOCTTY)), file->f_cred);
     if (IS_ERR(real_file)) return PTR_ERR(real_file);
 
+    if (S_ISREG(mode)) hm_sync_inode_size(inode, file_inode(real_file));
     if (cacheable && !READ_ONCE(info->read_file)) {
         get_file(real_file);
         if (cmpxchg(&info->read_file, NULL, real_file)) fput(real_file);
@@ -666,8 +743,10 @@ static loff_t hm_llseek(struct file *file, loff_t offset, int whence)
 {
     struct hm_inode_info *info = file_inode(file)->i_private;
     struct file *real_file = file->private_data;
+    struct inode *backing;
     loff_t res;
     if (!real_file) return -EINVAL;
+    backing = file_inode(real_file);
 
     if (real_file == READ_ONCE(info->read_file)) {
         loff_t maxbytes = file_inode(real_file)->i_sb->s_maxbytes;
@@ -675,21 +754,23 @@ static loff_t hm_llseek(struct file *file, loff_t offset, int whence)
         /* Each proxy file has its own offset. Shared backing files must never
          * copy their f_pos into or out of another proxy's stream. */
         if (whence == SEEK_SET || whence == SEEK_CUR || whence == SEEK_END)
-            return generic_file_llseek_size(file, offset, whence,
-                maxbytes, i_size_read(file_inode(real_file)));
-        if (whence != SEEK_DATA && whence != SEEK_HOLE) return -EINVAL;
-        /* The backing llseek may update f_pos and f_version. */
-        real_file = dentry_open(&info->r_path, O_RDONLY | O_LARGEFILE, file->f_cred);
-        if (IS_ERR(real_file)) return PTR_ERR(real_file);
+            res = generic_file_llseek_size(file, offset, whence, maxbytes, i_size_read(backing));
+        else {
+            if (whence != SEEK_DATA && whence != SEEK_HOLE) return -EINVAL;
+            /* The backing llseek may update f_pos and f_version. */
+            real_file = dentry_open(&info->r_path, O_RDONLY | O_LARGEFILE, file->f_cred);
+            if (IS_ERR(real_file)) return PTR_ERR(real_file);
+            res = vfs_llseek(real_file, offset, whence);
+            fput(real_file);
+            if (res >= 0) res = vfs_setpos(file, res, maxbytes);
+        }
+    } else {
+        real_file->f_pos = file->f_pos;
         res = vfs_llseek(real_file, offset, whence);
-        fput(real_file);
-        return res < 0 ? res : vfs_setpos(file, res, maxbytes);
+        if (res >= 0) file->f_pos = real_file->f_pos;
     }
-
-    real_file->f_pos = file->f_pos;
-    res = vfs_llseek(real_file, offset, whence);
-    file->f_pos = real_file->f_pos;
-
+    if (res >= 0 && (whence == SEEK_END || whence == SEEK_DATA || whence == SEEK_HOLE))
+        hm_sync_inode_size(file_inode(file), backing);
     return res;
 }
 
@@ -700,6 +781,8 @@ static ssize_t hm_read_iter(struct kiocb *iocb, struct iov_iter *to)
     ssize_t ret;
     if (!real_file || !real_file->f_op->read_iter) return -EINVAL;
 
+    /* A queued direct request can outlive the temporary ki_filp swap. */
+    if (unlikely(!is_sync_kiocb(iocb) && (iocb->ki_flags & IOCB_DIRECT))) return -EOPNOTSUPP;
     iocb->ki_filp = real_file;
     ret = real_file->f_op->read_iter(iocb, to);
     iocb->ki_filp = file;
@@ -714,9 +797,12 @@ static ssize_t hm_write_iter(struct kiocb *iocb, struct iov_iter *from)
     ssize_t ret;
     if (!real_file || !real_file->f_op->write_iter) return -EINVAL;
 
+    /* A queued direct request can outlive the temporary ki_filp swap. */
+    if (unlikely(!is_sync_kiocb(iocb) && (iocb->ki_flags & IOCB_DIRECT))) return -EOPNOTSUPP;
     iocb->ki_filp = real_file;
     ret = real_file->f_op->write_iter(iocb, from);
     iocb->ki_filp = file;
+    if (ret > 0) hm_sync_inode_size(file_inode(file), file_inode(real_file));
 
     return ret;
 }
@@ -852,7 +938,7 @@ static int hm_setattr(IDMAP_ARG struct dentry *dentry, struct iattr *attr)
     inode_unlock(r_inode);
 
     if (likely(!err)) {
-        if (attr->ia_valid & ATTR_SIZE) i_size_write(v_inode, i_size_read(r_inode));
+        if (attr->ia_valid & ATTR_SIZE) hm_sync_inode_size(v_inode, r_inode);
         if (attr->ia_valid & ATTR_MODE) v_inode->i_mode = r_inode->i_mode & ~(S_ISUID | S_ISGID);
         if (attr->ia_valid & ATTR_UID)  v_inode->i_uid = r_inode->i_uid;
         if (attr->ia_valid & ATTR_GID)  v_inode->i_gid = r_inode->i_gid;
@@ -897,18 +983,8 @@ static int hm_dir_iterate_dir(struct file *file, struct dir_context *ctx)
     }
     if (unlikely(hm_is_virtual_pos(ctx->pos))) goto emit_virtual;
 
-    if (real_file) {
-        struct hybridmount_proxy_ctx proxy_ctx = {
-            .ctx.actor = hybridmount_actor_proxy, .ctx.pos = ctx->pos, .orig_ctx = ctx,
-            .dir_node = dir_node, .emitted = false, .uid_blocked = hybridmount_is_uid_blocked(fsuid), .fsuid = fsuid
-        };
-        /* The outer VFS call locks the proxy inode, not this backing inode. */
-        real_file->f_pos = ctx->pos;
-        res = iterate_dir(real_file, &proxy_ctx.ctx);
-        ctx->pos = proxy_ctx.ctx.pos;
-        if (res < 0 || proxy_ctx.emitted) return res;
-        ctx->pos = hm_pack_pos(0);
-    } else if (info && (info->flags & HM_FLAG_VIRTUAL_DIR)) {
+    if (real_file) return hm_iterate_filtered(real_file, ctx, NULL, dir_node, fsuid);
+    if (info && (info->flags & HM_FLAG_VIRTUAL_DIR)) {
         if (ctx->pos < 2 && !dir_emit_dots(file, ctx)) return 0;
         ctx->pos = hm_pack_pos(0);
     } else {
@@ -959,7 +1035,7 @@ static struct dentry *hm_dir_lookup(struct inode *dir, struct dentry *dentry, un
     if (!blocked && info->dir_node) {
         u32 v_hash = full_name_hash((const void *)(unsigned long)HYBRIDMOUNT_MAGIC_SIG, dentry->d_name.name, dentry->d_name.len);
         if (READ_ONCE(info->dir_node->bloom_mask) & (1ULL << (v_hash & 63)) &&
-            (res = hybridmount_resolve_rule_dentry(dir, dentry, info->dir_node, v_hash)) != ERR_PTR(-ENODATA))
+            (res = hybridmount_resolve_rule_dentry(dir, dentry, info->dir_node, v_hash, flags)) != ERR_PTR(-ENODATA))
                 return res;
     }
 
@@ -973,6 +1049,10 @@ static struct dentry *hm_dir_lookup(struct inode *dir, struct dentry *dentry, un
     if (d_is_negative(backing)) {
         dput(backing);
         goto negative_dentry;
+    }
+    if (flags & LOOKUP_RENAME_TARGET) {
+        dput(backing);
+        return ERR_PTR(-EPERM);
     }
     if (d_inode(backing)->i_op == &hm_file_iops || d_inode(backing)->i_op == &hm_dir_iops) {
         dput(backing);
@@ -1017,7 +1097,7 @@ static struct dentry *hm_dir_lookup(struct inode *dir, struct dentry *dentry, un
 
 negative_dentry:
     hybridmount_hijack_dentry_ops(dir, dentry, true);
-    d_add(dentry, NULL);
+    d_drop(dentry);
     return NULL;
 }
 
@@ -1400,7 +1480,7 @@ static const struct file_operations hm_dir_fops = {
     .llseek = default_llseek,
     .read = generic_read_dir,
     .iterate_shared = hm_dir_iterate_dir,
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#ifdef HM_HAVE_ITERATE
     .iterate = hm_dir_iterate_dir,
 #endif
 };
@@ -1515,6 +1595,20 @@ static bool hm_is_virtual_dentry(struct dentry *dentry)
     return inode && (inode->i_op == &hm_file_iops || inode->i_op == &hm_dir_iops);
 }
 
+static int hm_hijacked_link(struct dentry *old, struct inode *dir, struct dentry *new)
+{
+    const struct inode_operations *ops;
+    const struct hm_iop *hook;
+
+    if (hm_is_virtual_dentry(old)) return -EPERM;
+    rcu_read_lock();
+    ops = smp_load_acquire(&dir->i_op);
+    hook = hm_get_hm_iop(ops);
+    if (hook) ops = hook->orig_iop;
+    rcu_read_unlock();
+    return ops && ops->link ? ops->link(old, dir, new) : -EPERM;
+}
+
 static int hm_hijacked_unlink(struct inode *dir, struct dentry *dentry)
 {
     struct hm_iop *hook;
@@ -1566,7 +1660,7 @@ static inline int hybridmount_hijack_dir_ops(struct hybridmount_dir_node *dir_no
                hm_fop->dir_node == dir_node ? hybridmount_hijack_superblock(inode->i_sb) : -EOPNOTSUPP;
     if (!inode->i_op || !inode->i_op->lookup || !inode->i_fop ||
         !(inode->i_fop->iterate_shared
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#ifdef HM_HAVE_ITERATE
           || inode->i_fop->iterate
 #endif
         )) return -EOPNOTSUPP;
@@ -1579,6 +1673,7 @@ static inline int hybridmount_hijack_dir_ops(struct hybridmount_dir_node *dir_no
     hm_iop->orig_iop = inode->i_op;
     hm_iop->dir_node = dir_node;
     hm_iop->fake_iop.lookup = hybridmount_hijacked_lookup;
+    if (hm_iop->fake_iop.link) hm_iop->fake_iop.link = hm_hijacked_link;
     if (hm_iop->fake_iop.unlink) hm_iop->fake_iop.unlink = hm_hijacked_unlink;
     if (hm_iop->fake_iop.rmdir) hm_iop->fake_iop.rmdir = hm_hijacked_rmdir;
     if (hm_iop->fake_iop.rename) hm_iop->fake_iop.rename = hm_hijacked_rename;
@@ -1590,9 +1685,10 @@ static inline int hybridmount_hijack_dir_ops(struct hybridmount_dir_node *dir_no
         return -ENODEV;
     }
     hm_fop->fake_fop.owner = THIS_MODULE;
+    if (hm_fop->orig_fop->llseek) hm_fop->fake_fop.llseek = hm_hijacked_dir_llseek;
     if (hm_fop->fake_fop.iterate_shared)
         hm_fop->fake_fop.iterate_shared = hybridmount_hijacked_iterate_dir;
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#ifdef HM_HAVE_ITERATE
     if (hm_fop->fake_fop.iterate)
         hm_fop->fake_fop.iterate = hybridmount_hijacked_iterate_dir;
 #endif
@@ -2024,6 +2120,7 @@ static int hybridmount_generate_virtual_topology(struct hybridmount_rule *target
             break;
         }
 
+        if (p != -ENOENT) { err = p; break; }
         if (!(irule = kmalloc(sizeof(struct hybridmount_rule) + parent_len + 2, GFP_KERNEL))) { err = -ENOMEM; break; }
         memset(irule, 0, sizeof(*irule));
         INIT_LIST_HEAD(&irule->list_node);
@@ -2105,9 +2202,22 @@ static struct hybridmount_rule *hm_alloc_rule(const char *v_path, const char *r_
     bool is_whiteout = (flags & HM_FLAG_WHITEOUT);
     bool is_opaque = (flags & HM_FLAG_OPAQUE);
     struct path v_path_struct;
+    int err;
 
     if (!v_path || (!r_path && !is_whiteout && !is_opaque)) return ERR_PTR(-EINVAL);
     while (v_len > 1 && v_path[v_len - 1] == '/') { v_len--; }
+    if (v_len <= 1 || v_path[0] != '/') return ERR_PTR(-EINVAL);
+    for (u16 start = 1; start < v_len;) {
+        u16 end = start;
+        while (end < v_len && v_path[end] != '/') {
+            if (!v_path[end]) return ERR_PTR(-EINVAL);
+            end++;
+        }
+        if (end == start || (v_path[start] == '.' &&
+            (end == start + 1 || (end == start + 2 && v_path[start + 1] == '.'))))
+            return ERR_PTR(-EINVAL);
+        start = end + 1;
+    }
     if (!is_whiteout && !is_opaque) { while (r_len > 1 && r_path[r_len - 1] == '/') { r_len--; } }
 
     /* Whiteout and opaque rules carry no real path. */
@@ -2137,9 +2247,10 @@ static struct hybridmount_rule *hm_alloc_rule(const char *v_path, const char *r_
         /* Fail loudly instead of inserting a rule that can never match: without a real
          * path neither branch of resolve applies, so lookup always falls back to the
          * real file while userspace records the injection as successful. */
-        if (kern_path(hm_get_rpath(rule), LOOKUP_FOLLOW, &rule->r_path) != 0) {
+        err = kern_path(hm_get_rpath(rule), LOOKUP_FOLLOW, &rule->r_path);
+        if (err) {
             kfree(rule);
-            return ERR_PTR(-ENOENT);
+            return ERR_PTR(err);
         }
         real_inode = d_backing_inode(rule->r_path.dentry);
         /* A backing path may resolve through a symlink to one of our proxies. */
@@ -2150,9 +2261,12 @@ static struct hybridmount_rule *hm_alloc_rule(const char *v_path, const char *r_
             return ERR_PTR(real_inode ? -EINVAL : -ENOENT);
         }
         if (S_ISDIR(real_inode->i_mode)) rule->flags |= HM_FLAG_IS_DIR;
+        /* Linux dirent types occupy the upper mode nibble. */
+        rule->d_type = (real_inode->i_mode & S_IFMT) >> 12;
     }
 
-    if (kern_path(hm_get_vpath(rule), LOOKUP_FOLLOW, &v_path_struct) == 0) {
+    err = kern_path(hm_get_vpath(rule), LOOKUP_FOLLOW, &v_path_struct);
+    if (!err) {
         struct dentry *target_dentry = v_path_struct.dentry;
         struct inode *target_inode = d_backing_inode(target_dentry);
         rule->v_ino = target_inode ? target_inode->i_ino : (unsigned long)rule->v_hash;
@@ -2168,7 +2282,12 @@ static struct hybridmount_rule *hm_alloc_rule(const char *v_path, const char *r_
         d_drop(target_dentry);
         path_put(&v_path_struct);
     } else {
-         rule->v_ino = (unsigned long)rule->v_hash;
+        if (err != -ENOENT) {
+            if (rule->r_path.dentry) path_put(&rule->r_path);
+            kfree(rule);
+            return ERR_PTR(err);
+        }
+        rule->v_ino = (unsigned long)rule->v_hash;
     }
 
     if (rule->flags & HM_FLAG_IS_DIR) {
@@ -2646,6 +2765,7 @@ MODULE_AUTHOR("maxsteeel");
 MODULE_DESCRIPTION("Hybrid Mount VFS Path Redirection Subsystem");
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
+MODULE_IMPORT_NS("ANDROID_GKI_VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
 MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
 MODULE_IMPORT_NS("ANDROID_GKI_VFS_EXPORT_ONLY");
 #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)

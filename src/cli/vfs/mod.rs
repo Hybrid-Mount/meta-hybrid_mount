@@ -41,7 +41,7 @@ Aliases (inside vfs): add/a, del/d, whiteout/w, block/b, unblock/u,
 
 Paths: virtual first, real second; relative paths use the current directory.
 Use -- to end option parsing. --uid 0 (default) means a global rule.
-NoMount protocols 22 and 23 support --uid-range all|START-END on rule add/del,
+NoMount protocols 22, 23 and 24 support --uid-range all|START-END on rule add/del,
 with optional --uid-excluded START-END. Use the same scope to delete a rule.
 'uid add' isolates a UID from VFS; it does not assign a rule to that UID.
 --whiteout hides a path; --opaque keeps a directory with injected children only.
@@ -345,15 +345,13 @@ fn parse(args: &[String], cwd: &Path) -> Result<Command> {
                 } else {
                     Vec::new()
                 };
-                let rule = EncodedRule {
+                // Record capacity depends on the negotiated provider. The controller
+                // validates every batch before sending the first mutation.
+                rules.push(EncodedRule {
                     flags,
                     virtual_path,
                     real_path,
-                };
-                if rule.record_len() > protocol::BUFFER_LEN {
-                    return Err(usage("rule exceeds the 4068-byte protocol record limit"));
-                }
-                rules.push(rule);
+                });
             }
             Operation::Mutate(Mutation::Add { rules, scope })
         }
@@ -363,13 +361,7 @@ fn parse(args: &[String], cwd: &Path) -> Result<Command> {
             }
             let paths = values
                 .iter()
-                .map(|value| {
-                    let path = normalize_path(value, cwd)?;
-                    if protocol::DEL_HEADER_LEN + path.len() > protocol::BUFFER_LEN {
-                        return Err(usage("delete record exceeds 4068 bytes"));
-                    }
-                    Ok(path)
-                })
+                .map(|value| normalize_path(value, cwd))
                 .collect::<Result<Vec<_>>>()?;
             Operation::Mutate(Mutation::Delete { paths, scope })
         }

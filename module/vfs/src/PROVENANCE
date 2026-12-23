@@ -213,6 +213,31 @@ Selective port on 2026-11-18 from NoMount dev:
   module pin. This does not establish safe forced unload with sleeping callers.
   HM retains its existing active superblock reference and teardown order.
 
+Selective port on 2026-12-24 through NoMount dev
+06873ee3ef572281f0f447ff466e5c7b45b37fb2 (2026-12-22, protocol 24).
+Upstream SHA-256 from Git blobs at this review point:
+29f65676d66457fa00c001de46b65dd729782b2d67f1dd3b1248ac8f739be042  kernel/src/nomount.c
+29349fe1e682c94240f955b97e76ea109bde6ccafa0ea9304315b4d2cf663202  kernel/src/nomount.h
+
+- 8f19c8f0 / b0da62e0 / 06873ee3: reject invalid virtual components and
+  drop synthetic negative dentries. Propagate backing and parent lookup
+  failures and allocation errors in HM's pinned-path implementation.
+- 38264c7 / fe88e3d6 / b80b8d5a: report backing types, support virtual
+  directory seek cookies and append virtual entries at native EOF. Sample
+  UID isolation once per call. Continue after a fully filtered native pass
+  with progress. Backing directories use iterate_dir for native locking.
+- 5815bc0 / bdeb697c / 0091e282 / 6c0fc6c9: refresh proxy size on open,
+  write, truncate and size-dependent seeks. Reject asynchronous direct I/O,
+  proxy hardlink sources on hooked parents and virtual rename targets.
+- 42d15fd / 1cc85ff0 / c120a438: select KEYS, detect file_operations.iterate
+  in both Kbuild paths and import the additional Android GKI VFS namespace.
+- db8473f3 / d84235a0 / 950d2ca6: the Rust client negotiates protocol 24
+  and probes the 16-byte descriptor with GET_VERSION before using batches
+  up to 64 KiB. HM sends pathless opaque directories as VIRTUAL_DIR|OPAQUE.
+  The bundled driver retains hm1, the one-page ABI, ART, pinned backing
+  identity and credential-specific proxy opens. Its eight arm64 DDK targets
+  use the source stamp and binary hashes under ../binaries/.
+
 1. Fetch the upstream revision you want to compare against.
 2. Diff it against the commit recorded above and review every upstream change.
 3. Re-apply the Hybrid Mount divergences on top; never overwrite them blindly.

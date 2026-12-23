@@ -18,6 +18,11 @@ for mode in present multiline absent; do
         absent) printf 'struct super_block { void *s_d_op; };\n' > "$WORK/kernel/include/linux/fs.h" ;;
         *) printf 'struct super_block { void *__s_d_op; };\n' > "$WORK/kernel/include/linux/fs.h" ;;
     esac
+    case "$mode" in
+        present) printf 'int (*iterate)(struct file *, struct dir_context *);\n' ;;
+        multiline) printf 'int (*\n iterate\n ) (struct file *,\n struct dir_context *);\n' ;;
+        absent) printf 'int (*iterate_shared)(struct file *, struct dir_context *);\n' ;;
+    esac >> "$WORK/kernel/include/linux/fs.h"
     for makefile in "$ROOT/module/vfs/src/Makefile" "$WORK/kernel/fs/hybridmount/Makefile"; do
         cp "$makefile" "$WORK/probe.mk"
         # Preserve the Make variable for expansion by make, not the shell.
@@ -30,6 +35,11 @@ for mode in present multiline absent; do
             *) echo "FAIL: __s_d_op not detected in $makefile" >&2; exit 1 ;;
         esac
         case "$mode:$flags" in
+            absent:*HM_HAVE_ITERATE*) echo 'FAIL: iterate_shared matched iterate' >&2; exit 1 ;;
+            absent:*|*:*HM_HAVE_ITERATE*) ;;
+            *) echo "FAIL: iterate not detected in $makefile" >&2; exit 1 ;;
+        esac
+        case "$mode:$flags" in
             absent:*HM_HAVE_XATTR__GET*) echo 'FAIL: missing member enabled' >&2; exit 1 ;;
             absent:*) ;;
             *:*HM_HAVE_XATTR__GET*) ;;
@@ -37,4 +47,4 @@ for mode in present multiline absent; do
         esac
     done
 done
-echo 'PASS: xattr and superblock member detection in external and generated in-tree Kbuild'
+echo 'PASS: iterate, xattr and superblock member detection in external and generated in-tree Kbuild'

@@ -53,6 +53,7 @@ static bool in_compat_syscall(void) { return compat_mode; }
 #define FLAGS_VAL
 #define DT_DIR 4
 #define DT_REG 8
+#define S_IFMT 0170000
 #define hm_get_vpath(r) ((r)->paths)
 #define hm_get_rpath(r) ((r)->paths+(r)->v_len+1)
 #define hm_get_child_name(r) (hm_get_vpath(r)+(r)->v_len-(r)->child_len)
@@ -95,6 +96,7 @@ struct hybridmount_dir_node {
 };
 struct hybridmount_rule {
     struct path r_path,parent_path,native_path; struct hybridmount_dir_node *this_dir,*parent_dir;
+    unsigned char d_type;
     unsigned long v_ino; u32 v_hash; unsigned int target_uid;
     u16 v_len,r_len,child_len,flags;
     struct list_head list_node,topology_node;
@@ -109,7 +111,7 @@ struct hm_fop { struct file_operations fake_fop; const struct file_operations *o
 struct hm_inode_info { struct path r_path,native_path; };
 struct hm_sop { struct super_operations fake_sop; const struct super_operations *orig_sop; struct export_operations fake_eop; const struct export_operations *orig_eop; const struct xattr_handler **orig_xattr,**fake_xattr; struct super_block *sb; struct list_head list; };
 struct hm_xattr_proxy { struct xattr_handler fake; const struct xattr_handler *orig; };
-struct dir_context { loff_t pos; unsigned long ino; };
+struct dir_context { loff_t pos; unsigned long ino; int type; };
 static int hybridmount_srcu,hybridmount_sb_list;
 static void *hybridmount_art_root __attribute__((unused));
 static const struct inode_operations hm_file_iops={1},hm_dir_iops={2},native_iops={3};
@@ -133,6 +135,7 @@ static void kfree(void *p) { if(p) live_allocations--; free(p); }
 static void path_get(struct path *p) { if(p->dentry) path_refs++; }
 static void path_put(struct path *p) { if(p->dentry) path_refs--; }
 static int kern_path(const char *path,int flags,struct path *out) {
+    if(!strcmp(path,"/failed")) return -EROFS;
     if(!strcmp(path,"/parent") || !strcmp(path,"/parent/child")) return -ENOENT;
     *out=(struct path){&source_dentry,NULL}; path_get(out); return 0;
 }
@@ -167,7 +170,7 @@ static struct test_uid current_fsuid(void) { return (struct test_uid){42}; }
 static int srcu_read_lock(int *srcu) { return 0; }
 static void srcu_read_unlock(int *srcu,int index) {}
 #define srcu_dereference(p,s) (p)
-static bool dir_emit(struct dir_context *ctx,const char *name,int len,unsigned long ino,int type) { ctx->ino=ino; return true; }
+static bool dir_emit(struct dir_context *ctx,const char *name,int len,unsigned long ino,int type) { ctx->ino=ino; ctx->type=type; return true; }
 static int native_get(const struct xattr_handler *h,struct dentry *d,struct inode *i,const char *n,void *b,size_t s) { assert(i && i->i_op==&native_iops); return 71; }
 static int __vfs_getxattr(struct dentry *d,struct inode *i,const char *n,void *b,size_t s) { return native_get(NULL,d,i,n,b,s); }
 static const char *xattr_full_name(const struct xattr_handler *h,const char *n) { return n; }
@@ -215,6 +218,13 @@ int main(int argc,char **argv) {
             assert(rule == ERR_PTR(-EINVAL));
             assert(!path_refs && !live_allocations && !drops);
         }
+    } else if(!strcmp(mode,"rule-paths")) {
+        const char *bad[] = { "", "/", "file", "/.", "/a/../b", "/a/.", "/a//b" };
+        for (size_t i = 0; i < sizeof(bad)/sizeof(bad[0]); i++)
+            assert(hm_alloc_rule(bad[i], NULL, strlen(bad[i]), 0, HM_FLAG_WHITEOUT, 0) == ERR_PTR(-EINVAL));
+        assert(hm_alloc_rule("/parent", "/failed", 7, 7, 0, 0) == ERR_PTR(-EROFS));
+        assert(hm_alloc_rule("/failed", "/source", 7, 7, 0, 0) == ERR_PTR(-EROFS));
+        assert(!path_refs && !live_allocations && !drops);
     } else if(!strcmp(mode,"source-flags")) {
         source_inode.i_flags=32;
         struct hybridmount_rule *rule=hm_alloc_rule("/parent","/source",7,7,0,42);
@@ -222,11 +232,11 @@ int main(int argc,char **argv) {
         path_put(&rule->r_path); free(rule->this_dir); free(rule); assert(!path_refs);
     } else if(!strcmp(mode,"dirent") || !strcmp(mode,"dirent-compat")) {
         compat_mode=!strcmp(mode,"dirent-compat");
-        struct hybridmount_rule rule={.v_ino=900,.v_hash=123,.v_len=7,.child_len=6,.target_uid=42};
+        struct hybridmount_rule rule={.d_type=DT_REG,.v_ino=900,.v_hash=123,.v_len=7,.child_len=6,.target_uid=42};
         memcpy(rule.paths,"/parent",8);
         struct hybridmount_dir_node node={.children=(void *)((uintptr_t)&rule|1)};
         struct dir_context ctx={0}; hybridmount_emit_virtual_children(&ctx,&node,42);
-        assert(ctx.ino==rule.v_ino && ctx.pos==(compat_mode ? 0x686D0001LL : 0x686D000000000001LL));
+        assert(ctx.type==DT_REG && ctx.ino==rule.v_ino && ctx.pos==(compat_mode ? 0x686D0001LL : 0x686D000000000001LL));
     } else if(!strncmp(mode,"cursor-",7)) {
         struct hybridmount_rule rule={.v_ino=900,.target_uid=42};
         struct hybridmount_dir_node node={.children=(void *)((uintptr_t)&rule|1)};

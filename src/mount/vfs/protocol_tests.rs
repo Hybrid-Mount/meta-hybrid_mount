@@ -401,7 +401,7 @@ fn parse_uids_rejects_negative_status() {
 
 #[test]
 fn build_list_payload_writes_the_cursor_into_arg1() {
-    let page = build_list_payload(NmCommand::GetList, 7).unwrap();
+    let page = build_list_payload(NmCommand::GetList, 7, RuleFormat::HybridMount).unwrap();
 
     assert_eq!(
         u32::from_le_bytes(page[8..12].try_into().unwrap()),
@@ -504,7 +504,7 @@ fn nomount_22_rule_records_include_uid_range_fields() {
 }
 
 #[test]
-fn only_nomount_23_can_exclude_a_nonzero_range_start() {
+fn nomount_23_adds_exclusion_of_a_nonzero_range_start() {
     let rule = EncodedRule {
         flags: 0,
         virtual_path: b"/base.apk".to_vec(),
@@ -520,6 +520,39 @@ fn only_nomount_23_can_exclude_a_nonzero_range_start() {
         &pages[0][32..48],
         &[232, 3, 0, 0, 207, 7, 0, 0, 232, 3, 0, 0, 237, 3, 0, 0]
     );
+}
+
+#[test]
+fn nomount_24_batches_round_trip_long_records_and_enforce_path_limits() {
+    let format = RuleFormat::Nomount24 { multipage: true };
+    let rule = EncodedRule {
+        flags: 0,
+        virtual_path: format!("/{}", "v".repeat(4094)).into_bytes(),
+        real_path: format!("/{}", "r".repeat(3000)).into_bytes(),
+    };
+    let scope = UidScope::new(1000, 1999, 1000, 1005);
+    let rules = vec![rule.clone(); 20];
+    let pages = build_add_rule_payloads_for(&rules, scope, format).unwrap();
+    assert!(pages.len() > 1 && pages.len() < rules.len());
+    let mut count = 0;
+    for mut page in pages {
+        assert!(page.len() > PAYLOAD_LEN && page.len() <= MULTIPAGE_LEN);
+        page[16..20].copy_from_slice(&0_i32.to_le_bytes());
+        let (listed, _) = parse_list_for(&page, format).unwrap();
+        assert!(listed.iter().all(
+            |entry| entry.scope == scope && entry.virtual_path.as_bytes() == rule.virtual_path
+        ));
+        count += listed.len();
+    }
+    assert_eq!(count, rules.len());
+    let del = build_del_rule_payloads_for(std::slice::from_ref(&rule.virtual_path), scope, format)
+        .unwrap();
+    assert_eq!(del[0].len(), HEADER_LEN + 18 + 4095);
+    assert!(build_add_rule_payloads_for(&rules, scope, RuleFormat::Nomount23).is_err());
+    let mut too_long = rule;
+    too_long.virtual_path.push(b'x');
+    assert!(build_add_rule_payloads_for(std::slice::from_ref(&too_long), scope, format).is_err());
+    assert!(build_del_rule_payloads_for(&[too_long.virtual_path], scope, format).is_err());
 }
 
 #[test]

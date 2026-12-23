@@ -34,6 +34,7 @@ functions = [
     "hm_cached_inode_matches",
     "hybridmount_resolve_rule_dentry",
     "hm_permission",
+    "hm_sync_inode_size",
     "hm_open",
     "hm_release",
     "hm_llseek",
@@ -65,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix="hm-inode-test-") as temporary:
                         f"/out:{executable}", str(output), "libcmt.lib", "oldnames.lib"], check=True)
     failures = []
     for mode in ["file-cache", "native-opaque-child", "blocked-held-native-dir", "blocked-held-synthetic-dir", "unblocked-opaque-dir", "permissions", "backing-lookup", "new", "existing", "race", "dying", "race-dying", "retired",
-                 "whiteout", "opaque", "deleted", "allocation", "evict",
+                 "rename-target", "whiteout", "opaque", "deleted", "allocation", "evict",
                  "retired-republish", "orphan", "retire-eviction", "topology",
                  "real-parent", "parent-uid", "hook-failure", "child-allocation", "uids", "info-rcu", "cached-old-flags", "cached-old-path", "cached-uid-directory"]:
         result = subprocess.run([str(executable), mode], timeout=30)

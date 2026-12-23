@@ -37,13 +37,7 @@ impl Kernel {
     }
 
     pub fn uids(&mut self) -> Result<Vec<u32>> {
-        protocol::paginate(
-            |cursor| {
-                self.0
-                    .exchange(&protocol::build_list_payload(NmCommand::GetUids, cursor)?)
-            },
-            protocol::parse_uids,
-        )
+        self.0.list_uids()
     }
 
     pub fn remove_uids(&mut self, uids: &[u32]) -> Result<()> {
