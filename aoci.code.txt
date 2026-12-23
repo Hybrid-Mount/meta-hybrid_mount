@@ -539,7 +539,7 @@ README.md[SB6M]: F:说明 Hybrid Mount VFS 模块的来源、规则生命周期�
 setup.sh[OV5S]: F:在内核树的 fs 或 common/fs 下接入 Hybrid Mount 源码，生成含头文件特性探测的 Kbuild 规则并支持撤销 | R:code:module/vfs/src/Kconfig,code:module/vfs/src/Makefile,code:tests/shell/vfs_setup.sh,code:tests/shell/vfs_xattr_feature.sh | A:--cleanup,--help | S:两套实现用不同密钥类型却会接管相同 inode 操作，检测到 NoMount 即拒绝接入。内建构建根据 fs.h 中的实际签名启用 iterate
 
 ===/<repository>/module/vfs/binaries/===
-list.txt[FV4T]: F:按 Android/GKI 目标列出八个 hybridmount 内核模块的文件名和 SHA-256，供构建流程逐个校验产物 | R:code:.github/workflows/kernel-module.yml | A:- | S:-
+list.txt[FV4T]: F:列出 Android 12 至 17 八个 GKI 目标的 hybridmount 模块文件名和 SHA-256，供内核构建与打包逐项校验 | R:code:.github/workflows/kernel-module.yml,code:xtask/src/vfs_package.rs | A:- | S:-
 sources.txt[FV4T]: F:记录与随附 VFS 预编译模块对应的构建输入摘要，供源码一致性测试比对 | R:code:.github/workflows/kernel-module.yml,code:tests/shell/vfs_sources_digest.sh | A:- | S:按 hybridmount.c、hybridmount.h、Kconfig、Makefile 顺序对校验清单再哈希
 
 ===/<repository>/module/vfs/src/===

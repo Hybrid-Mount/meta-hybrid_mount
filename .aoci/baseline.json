@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T16:06:06Z",
-  "updated_at": "2026-12-23T16:28:14Z",
+  "updated_at": "2026-12-23T23:44:44Z",
   "files": {
     ".cargo/config.toml": {
       "role": "index",
@@ -2447,9 +2447,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "4407c60799ae7a81bb5f699f842f34de6f1683c2dc77caab40bb6ddea0ebdca6",
-      "size": 148025,
-      "normalized_sha256": "4407c60799ae7a81bb5f699f842f34de6f1683c2dc77caab40bb6ddea0ebdca6"
+      "sha256": "4108fa2f81ba8c4dc8fbfd16bd952083331747774a2f933dcf60fd8f93eb48f1",
+      "size": 148060,
+      "normalized_sha256": "4108fa2f81ba8c4dc8fbfd16bd952083331747774a2f933dcf60fd8f93eb48f1"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -2819,9 +2819,9 @@
     },
     "module/vfs/binaries/list.txt": {
       "role": "index",
-      "sha256": "b16f46675533c05e9d409ccbf00d21da7b568b42818f4553f3bbc1ab4767ca32",
+      "sha256": "0e0514e525a764f5b06ee3cf82966bab10e5f34513e7125f07ae737a5e141df5",
       "size": 766,
-      "normalized_sha256": "b16f46675533c05e9d409ccbf00d21da7b568b42818f4553f3bbc1ab4767ca32"
+      "normalized_sha256": "0e0514e525a764f5b06ee3cf82966bab10e5f34513e7125f07ae737a5e141df5"
     },
     "module/vfs/binaries/sources.txt": {
       "role": "index",
