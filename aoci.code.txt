@@ -4,12 +4,12 @@
 .gitattributes[FV5T]: F:固定 shell、AOCI Volume 和内核摘要输入的 LF，保留 ko 二进制原始字节 | R:code:tests/shell/vfs_sources_digest.sh | A:- | S:-
 .gitignore[FV4T]: F:排除 Rust、WebUI、内核构建产物、本机诊断和宿主接入文件 | R:code:.codex/config.toml | A:- | S:-
 AGENTS.md[SQ5S]: F:定义 AOCI 的模型证据、Overview 验证、批次收尾与恢复规则 | R:- | A:AOCI 仓库接入约定 | S:专门任务顺序由实时 Guide 决定
-CLAUDE.md[SQ5S]: F:记录 Hybrid Mount 的验证入口、平台隔离、代码约束和仓内技能导航 | R:code:.dsh/skills/hybrid-mount-overview/SKILL.md,code:Cargo.toml | A:- | S:-
-CONTRIBUTING.md[SQ4T]: F:规定问题复现信息、敏感日志处理和贡献 PR 的验证与分支路径 | R:code:USAGE_NOTICE.md,code:docs/README_ZH.md | A:- | S:-
-Cargo.toml[FV7T]: F:声明 Rust 工作区成员、主程序版本、依赖平台边界和发布构建配置 | R:code:xtask/Cargo.toml,code:tools/notify/Cargo.toml,code:src/main.rs | A:hybrid-mount Package | S:成员从工作区继承禁用 panic 类便捷宏的 lint 策略
+CLAUDE.md[SQ5S]: F:规定代码审阅、平台隔离、内核模块加载与熔断、构建发布和验证入口 | R:code:Cargo.toml,code:.dsh/skills/hybrid-mount-overview/SKILL.md | A:- | S:规划之前决定 VFS 可用性，真机行为需要设备证据
+CONTRIBUTING.md[SQ4T]: F:规定双平台问题模板、日志脱敏、以 dev 为基础的贡献流程和改动验证要求 | R:code:USAGE_NOTICE.md,code:docs/README_ZH.md,code:THIRD_PARTY.md | A:- | S:-
+Cargo.toml[FV7T]: F:定义 Rust 工作区、主程序包及 Lua、ELF、平台依赖与发布优化 | R:code:xtask/Cargo.toml,code:tools/notify/Cargo.toml,code:src/main.rs | A:hybrid-mount | S:主包继承工作区禁止 unwrap 等调用的 lint，Lua 5.5 使用随包源码编译
 LICENSE[SG3L]: F:收录主仓库在 GPL 第三版下的版权、复制、修改与分发条件 | R:- | A:- | S:-
-README.md[SB5T]: F:介绍 KernelSU 和 APatch 用户的安装、挂载后端和 TOML 配置规则 | R:code:USAGE_NOTICE.md,code:docs/README_ZH.md | A:- | S:-
-THIRD_PARTY.md[SG4T]: F:记录派生内核与用户态实现、随附技能和相关第三方许可来源 | R:code:LICENSE,code:module/vfs/src/PROVENANCE | A:- | S:-
+README.md[SB5T]: F:介绍安装、分层路径规则、VFS 严格模式和 Lua 自定义挂载入口 | R:code:module/config.toml,code:module/vfs/README.md,code:docs/VFS_CLI.md | A:- | S:-
+THIRD_PARTY.md[SG4T]: F:记录 NoMount、Magic Mount、Mountify 与随附开发指南的来源、改编范围和分发许可 | R:code:module/vfs/src/PROVENANCE,code:module/lkm/README.md,code:LICENSE | A:- | S:WebUI 的 StatusCard 保留上游 GPL 许可
 USAGE_NOTICE.md[SR4T]: F:说明模块对系统挂载行为的影响及异常时禁用或卸载后重启的恢复路径 | R:code:README.md | A:- | S:-
 changelog.md[SV4L]: F:按发布版本保存功能变更、修复、测试和维护记录，供升级和回归定位 | R:code:cliff.toml | A:- | S:-
 cliff.toml[FV4T]: F:配置 git-cliff 的标签和提交分组、清理规则及预发布警示 | R:code:.github/workflows/release.yml,code:changelog.md | A:- | S:-
@@ -28,16 +28,16 @@ SKILL.md[SV5T]: F:说明普通与 Wear 双包构建、版本校验、更新渠�
 SKILL.md[SV5S]: F:解释 Actions 的触发、权限、双包交付、缓存及内核产物回写 | R:code:.github/workflows/build.yml,code:.github/workflows/release.yml | A:- | S:tag 读取 main 预热的发布缓存；VFS 源码与产物刷新间的摘要失败须按最终 tip 判断
 
 ===/<repository>/.dsh/skills/hm-module-scripts/===
-SKILL.md[SW5T]: F:梳理模块安装、启动、软重启及卸载脚本的时机和验证约定 | R:code:module/customize.sh,code:module/metamount.sh | A:- | S:安装可写模块目标；运行 staging 只能落运行目录；包装器透传二进制退出码
+SKILL.md[SW5T]: F:说明安装与启动钩子、软重启清理和内核接入脚本的调用时机及验证方法 | R:code:module/customize.sh,code:module/vfs/setup.sh | A:- | S:配置种子只供首次安装，加载熔断由 Rust 管理
 
 ===/<repository>/.dsh/skills/hm-mount-safety-review/===
 SKILL.md[SR5T]: F:审查挂载调用、只读输入、暂存资源和失败回滚的完整性 | R:code:src/pipeline.rs,code:src/errors.rs | A:- | S:回滚按创建逆序清理资源，并保留供 WebUI 查询的失败快照
 
 ===/<repository>/.dsh/skills/hm-planner-debug/===
-SKILL.md[SB5T]: F:按路径规则和节点类型定位多后端、替换目录和文件目录冲突 | R:code:src/plan/mod.rs,code:src/mount_tree.rs,code:src/state.rs | A:- | S:新增冲突判定放在计划阶段并由规划器单测覆盖
+SKILL.md[SB5T]: F:按规则命中顺序排查同路径多后端、替换目录与后代、节点类型冲突 | R:code:src/framework/plan/mod.rs,code:src/mount/model/tree.rs | A:- | S:新增冲突在规划阶段裁决并补规划器测试
 
 ===/<repository>/.dsh/skills/hm-runtime/===
-SKILL.md[SR5S]: F:说明运行期账本、启动锁、热挂载、回滚和 WebUI 状态快照的契约 | R:code:src/runtime/ledger.rs,code:src/runtime/hot.rs,code:src/runtime/transaction.rs | A:- | S:账本绑定 boot_id 和 PID 1 挂载命名空间；操作锁文件必须保留同一 inode
+SKILL.md[SR5S]: F:解释运行时账本、热操作和启动的并发控制、回滚责任及状态快照 | R:code:src/framework/runtime/ledger.rs,code:src/framework/runtime/rules.rs | A:- | S:操作锁保留同一 inode，检查外部冲突时需覆盖跨 UID 的路径重叠
 
 ===/<repository>/.dsh/skills/hm-rust-android/===
 SKILL.md[SV4T]: F:给出 Rust 的 Android 交叉检查、平台条件和真机验证分工 | R:code:rust-toolchain.toml,code:xtask/src/main.rs | A:- | S:宿主测试不会编译 Linux 或 Android 专用分支
@@ -49,17 +49,17 @@ SKILL.md[SQ3T]: F:规定 DSH 中 Rust LSP 的诊断、符号导航与改名检�
 SKILL.md[SQ5S]: F:汇总本地 Rust、Android、Shell、LKM 与 WebUI 检查并约定失败报告 | R:code:.github/workflows/lints.yml,code:tests/shell/vfs_sources_digest.sh | A:- | S:仅在预编译 VFS 产物存在时核对产物摘要
 
 ===/<repository>/.dsh/skills/hm-vfs/===
-SKILL.md[SB5S]: F:说明 VFS 用户态控制面、内核 Provider、运行态 CLI、构建产物和证据门禁 | R:code:docs/VFS_CLI.md,code:module/vfs/README.md,code:src/vfs/protocol.rs | A:- | S:规划时 Provider 不可用会把 VFS 规则降为 ignore，探测和加载须在规划前完成
+SKILL.md[SB5S]: F:梳理 VFS 用户态控制、协议、内核集成、加载保护和预编译验证路径 | R:code:src/mount/vfs/protocol.rs,code:module/vfs/src/PROVENANCE,code:docs/VFS_CLI.md | A:- | S:规划前探测并尝试加载，规划器会将不可用的 VFS 规则降为忽略
 
 ===/<repository>/.dsh/skills/hm-webui/===
-SKILL.md[SU5T]: F:说明 WebUI 的开发命令、后端 JSON 通信及普通和 Wear 分离构建入口 | R:code:src/cli.rs,code:webui/vite.config.ts,code:xtask/src/main.rs | A:- | S:CLI JSON 独占 stdout；保存配置后需重启生效
+SKILL.md[SU5T]: F:介绍 WebUI 开发命令、设备桥接、CLI 数据交换及构建时注入 | R:code:src/cli/mod.rs,code:webui/package.json,code:webui/vite.config.ts | A:- | S:JSON 独占标准输出，诊断走日志
 
 ===/<repository>/.dsh/skills/hybrid-mount-overview/===
-SKILL.md[SB5T]: F:给出挂载流水线、规则优先级、目录职责和 CLI 的项目导航 | R:code:src/pipeline.rs,code:src/plan/mod.rs,code:src/cli.rs | A:- | S:同一文件路径只能归属一个后端；共享目录可作结构节点，类型冲突须在规划阶段报错
+SKILL.md[SB5T]: F:串联只读扫描、探测、规划、三后端执行、回滚与状态提交的代码入口 | R:code:src/framework/boot/mod.rs,code:src/cli/mod.rs,code:src/framework/plan/mod.rs | A:- | S:所有暂存写入运行目录，执行器接收已裁决冲突的计划
 
 ===/<repository>/.dsh/skills/kernel-development-skills/===
 LICENSE[SG2T]: F:记录随仓库分发的 Linux 内核开发指南的 MIT 许可和版权声明 | R:code:.dsh/skills/kernel-development-skills/SKILL.md | A:- | S:-
-SKILL.md[SB5S]: F:为维护随附内核模块选择 Linux 驱动、补丁、调试和验证材料 | R:code:.dsh/skills/hm-vfs/SKILL.md,code:module/vfs/src/PROVENANCE | A:- | S:本仓协议与上游署名约束优先；通用指南中的板级设备树流程不适用于本模块
+SKILL.md[SB5S]: F:为内核模块维护选择驱动 API、调试、补丁检查与验证资料 | R:code:.dsh/skills/hm-vfs/SKILL.md,code:module/vfs/src/PROVENANCE | A:- | S:核对 Rust 回读及协议约定，产物摘要随真实构建生成
 
 ===/<repository>/.dsh/skills/kernel-development-skills/references/===
 advanced-tooling.md[SQ3T]: F:按补丁、构建、实验室、静态分析与运行追踪任务选择内核工具 | R:- | A:- | S:工具缺失时优先采用现成的仓库检查
@@ -93,7 +93,7 @@ chapter_09.md[SR4M]: F:按所有权、跨线程共享与内部可变性选择 Ru
 
 ===/<repository>/.dsh/skills/rust-guidelines/===
 LICENSE.md[SG2T]: F:保留 Microsoft Rust Guidelines 的 MIT 许可及版权 | R:- | A:- | S:-
-SKILL.md[SQ4T]: F:为 Hybrid Mount 审阅挑选 Microsoft 的 panic、健全性、FFI 与 lint 条款 | R:code:src/errors.rs,code:CLAUDE.md | A:- | S:-
+SKILL.md[SQ4T]: F:选编 Microsoft Rust 健全性、日志与 FFI 指南并说明本仓分层和 lint 优先级 | R:code:src/errors.rs,code:Cargo.toml | A:- | S:-
 
 ===/<repository>/.dsh/skills/rust-guidelines/guidelines/===
 README.md[SQ3T]: F:界定 Microsoft Rust Guidelines 的适用范围、选题原则与收录条件 | R:- | A:- | S:-
@@ -407,7 +407,7 @@ unsafe-send-sync-manual.md[SS4T]: F:优先自动推导 Send 和 Sync，手工实
 
 ===/<repository>/.dsh/skills/rust-unsafe-review/===
 LICENSE.md[SG2M]: F:保留随附 unsafe 审阅技能的 Apache 2.0 使用与分发条款 | R:- | A:- | S:-
-SKILL.md[SS5L]: F:把 unsafe 文档视为证明义务，按 Rust 规范、依赖承诺和仓库不变量核对 | R:- | A:- | S:-
+SKILL.md[SS5L]: F:按语言与依赖契约核查 unsafe 前提、调用者义务和每个危险操作的安全注释 | R:code:src/mount/vfs/protocol.rs,code:src/platform/sys/lkm_image.rs | A:- | S:Android 系统调用前提需另核对内核契约，安全调用方提供的行为不能作为内存安全保证
 
 ===/<repository>/.dsh/skills/vue-best-practices/===
 LICENSE[SG2T]: F:保留随附 Vue 实践指南的 MIT 版权与分发条款 | R:- | A:- | S:-
@@ -482,26 +482,26 @@ auto-label.yml[OW4T]: F:在 issue 新建、编辑或重开时串行应用表单�
 build.yml[OV6M]: F:构建校验普通与 Wear 双包，上传产物并复用通知工具发送开发构建通知 | R:code:xtask/src/main.rs,code:.github/scripts/package_artifacts.py,code:.github/workflows/notify-tool.yml | A:push,pull_request,workflow_dispatch | S:main 构建仅预热发布缓存，不发送通知；通知仅在双包身份校验后执行
 dependency-audit.yml[OQ5T]: F:在依赖变更及手动运行时执行 Cargo 和 WebUI 依赖审计 | R:code:Cargo.lock,code:webui/package.json | A:pull_request,push,workflow_dispatch | S:Rust 审计直接使用 CLI 退出码，不依赖写入 Checks API
 kernel-module.yml[OV6S]: F:在 DDK 矩阵构建 VFS 模块、生成并校验两类摘要，按事件条件刷新预编译文件 | R:code:module/vfs/src/Makefile,code:tests/shell/vfs_sources_digest.sh | A:workflow_dispatch commit_binaries | S:-
-lints.yml[OQ6M]: F:在 CI 跑 Rust、设备目标、Shell 和 WebUI 检查，以及预编译产物与政策脚本的验证 | R:code:.dsh/validate-skills.mjs,code:tests/shell/vfs_sources_digest.sh,code:webui/package.json | A:- | S:-
+lints.yml[OQ6M]: F:运行工作区检查、内核宿主夹具、预编译摘要、Android 交叉检查和普通及 Wear 前端测试 | R:code:tests/shell/vfs_sources_digest.sh,code:webui/package.json,code:.dsh/validate-skills.mjs | A:pull_request,push,workflow_dispatch | S:仅随包存在预编译模块时核对其文件摘要，Wear 交互在 Chromium 验证
 notify-tool.yml[OV5T]: F:按源码身份复用可信的通知程序产物，未命中则在 stable 下测试并构建 musl 二进制 | R:code:.github/scripts/notify-artifact.cjs,code:.github/scripts/notify_source.py | A:workflow_call artifact-id,run-id | S:-
-release.yml[OV7M]: F:构建双包并校验发布附件，发布后同步两个更新渠道和版本到 dev | R:code:xtask/src/main.rs,code:.github/scripts/release-assets.cjs,code:.github/scripts/package_artifacts.py | A:tag,workflow_dispatch | S:发布前验证恰好两个附件及摘要，发布后检查 immutable；手动运行不执行 tag 发布和版本回写
+release.yml[OV7M]: F:构建并预检普通与 Wear 两包，校验草稿附件后发布，生成更新元数据并同步 dev | R:code:xtask/src/main.rs,code:.github/scripts/release-assets.cjs,code:.github/scripts/package_artifacts.py | A:tag,workflow_dispatch | S:发布和版本回写以 tag 引用为条件，发布后检查不可变状态
 
 ===/<repository>/docs/===
-ARCHITECTURE.md[SB6T]: F:说明 CLI 的输入输出、分区诊断与目录 whiteout 在规划和三种后端的行为 | R:code:src/cli.rs,code:src/plan/mod.rs,code:src/partitions.rs | A:- | S:目录 .remove 优先于 .replace；冲突在执行前报告，源目录保留
+ARCHITECTURE.md[SB6T]: F:说明目录 whiteout 的规划、Lua 回调与挂载顺序、设备 CLI 输入输出及分区降级诊断 | R:code:src/cli/mod.rs,code:src/framework/plan/mod.rs,code:src/framework/extension/core.rs,code:src/framework/scan/partitions/mod.rs | A:- | S:普通 .remove 优先于 .replace，先按逻辑路径匹配 ignore 再检查分区保护。API 1 全局请求与常规模块共享启动事务，执行失败一并回滚
 KERNELSU_MODULES.md[SV5T]: F:说明目录注册、普通和 Wear 双包发布、版本与独立更新渠道 | R:code:module.yaml,code:.github/workflows/release.yml | A:- | S:两包共用模块 ID，目录匹配仅选普通包；Wear 支持 arm64、armv7、x86_64
-README_ES.md[SL3S]: F:为西语用户介绍模块安装、规则优先级、存储模式和 VFS 后端 | R:- | A:- | S:-
-README_FR.md[SL3S]: F:为法语用户说明安装与配置，以及按模块路径选择后端和反馈问题 | R:- | A:- | S:-
-README_ID.md[SL3S]: F:为印尼语用户介绍混合挂载特性、模块安装、规则配置和反馈路径 | R:- | A:- | S:-
-README_IT.md[SL3S]: F:为意大利语用户介绍安装、挂载规则和 VFS 使用说明及问题反馈 | R:- | A:- | S:-
-README_JA.md[SL3S]: F:提供日语安装、模块和路径规则、VFS 与使用反馈指南 | R:- | A:- | S:-
-README_RU.md[SL3S]: F:提供俄语版安装后端、配置优先级、VFS 和报告问题说明 | R:- | A:- | S:-
-README_TR.md[SL3S]: F:为土耳其语用户说明安装、存储支持、规则优先级和 VFS 后端 | R:- | A:- | S:-
-README_UK.md[SL3S]: F:提供乌克兰语版的模块安装、挂载后端配置、VFS 和反馈入口 | R:- | A:- | S:-
-README_VI.md[SL3S]: F:以越南语介绍按路径择取挂载后端、初始安装和 VFS 配置 | R:- | A:- | S:-
-README_ZH.md[SL4T]: F:为简体中文用户说明 ZIP 安装、配置 TOML、后端选择和规则优先关系 | R:code:USAGE_NOTICE.md,code:module/config.toml | A:- | S:-
-README_ZH_TW.md[SL3S]: F:提供繁体中文的挂载后端、安装与配置、VFS 和意见回馈指南 | R:- | A:- | S:-
-RUNTIME.md[SR6S]: F:定义运行时挂载、热操作及软重启的命令与所有权和恢复边界 | R:code:src/runtime/ledger.rs,code:src/runtime/hot.rs,code:module/emulated-soft-reboot.sh | A:- | S:启动、软重启和热操作共享同一账本与操作锁；清理须重新验证挂载身份
-VFS_CLI.md[SB6M]: F:描述设备 VFS 控制命令、应答与运行态规则生命周期 | R:code:src/vfs/cli.rs,code:src/vfs/backend.rs | A:- | S:当前实现可对接兼容的外部 NoMount Provider，控制命令与开机配置持久化是不同路径
+README_ES.md[SL3S]: F:向西语用户介绍 ZIP 安装、按路径选择挂载方式、Lua 全局挂载与模块子树改写，以及 VFS 内核接入和诊断 | R:code:module/vfs/setup.sh,code:docs/VFS_CLI.md | A:- | S:-
+README_FR.md[SL3S]: F:提供法语安装和配置指南，解释挂载规则优先级、ext4 兼容模块、Lua 扩展及 VFS 提供程序探测 | R:code:module/lkm/README.md,code:module/vfs/README.md | A:- | S:-
+README_ID.md[SL3S]: F:以印尼语示例说明模块和路径规则、Lua 脚本部署、VFS 启动降级与运行时命令，并列出反馈材料 | R:code:docs/VFS_CLI.md,code:USAGE_NOTICE.md | A:- | S:-
+README_IT.md[SL3S]: F:用意大利语介绍首次安装的后端选择、TOML 路径配置、Lua 自定义挂载和内核 VFS 的加载与撤销接入 | R:code:module/customize.sh,code:module/vfs/setup.sh | A:- | S:-
+README_JA.md[SL3S]: F:日语使用指南，涵盖混合挂载、配置生效时机、Lua API 选用、预编译 VFS 模块与内建后端诊断 | R:code:module/vfs/README.md,code:docs/VFS_CLI.md | A:- | S:-
+README_RU.md[SL3S]: F:面向俄语用户说明模块安装、规则冲突、Lua 文件与目录后端选择，以及 VFS 探测和故障反馈 | R:code:docs/VFS_CLI.md,code:USAGE_NOTICE.md | A:- | S:-
+README_TR.md[SL3S]: F:以土耳其语解释 OverlayFS 存储选项、模块级默认值与路径覆盖、Lua 挂载请求、VFS 编译和命令行管理 | R:code:module/vfs/setup.sh,code:docs/VFS_CLI.md | A:- | S:-
+README_UK.md[SL3S]: F:为乌克兰语用户说明安装与升级、按模块和路径混用后端、Lua 配置及 VFS 模块加载失败时的处理 | R:code:module/vfs/README.md,code:docs/VFS_CLI.md | A:- | S:-
+README_VI.md[SL3S]: F:提供越南语入门说明，示范规则配置与 Lua 脚本放置，介绍 VFS 内核集成、只读诊断和运行时管理 | R:code:module/vfs/setup.sh,code:docs/VFS_CLI.md | A:- | S:-
+README_ZH.md[SL4T]: F:简体中文安装与配置入口，以 hosts 文件演示路径优先级，说明 VFS 严格模式及 Lua 两版 API 的作用范围 | R:code:module/config.toml,code:docs/ARCHITECTURE.md,code:docs/RUNTIME.md,code:docs/VFS_CLI.md | A:- | S:-
+README_ZH_TW.md[SL3S]: F:繁体中文使用指南，讲解三种后端混用、Lua 全局回调和模块路径选择、VFS 自动加载与内建集成 | R:code:module/vfs/README.md,code:docs/VFS_CLI.md | A:- | S:-
+RUNTIME.md[SR6S]: F:定义启动、纯 VFS 模块热操作及 KernelSU 软重启共享的锁与所有权账本，说明清理校验和故障恢复条件 | R:code:src/framework/runtime/ledger.rs,code:src/framework/runtime/hot.rs,code:module/emulated-soft-reboot.sh | A:- | S:热重载复用启动时保存的 API 2 编辑，卸载模块保留 API 1 全局效果。中断于 applying 或回滚未能验证时需物理重启
+VFS_CLI.md[SB6M]: F:记录设备 VFS 命令、规则与隔离 UID 的适用范围、熔断恢复、NoMount 协议差异、JSON 回读及退出码 | R:code:src/cli/vfs/mod.rs,code:src/mount/vfs/backend.rs,code:src/mount/vfs/protocol.rs,code:src/mount/vfs/control.rs | A:- | S:NoMount 24 仅在只读版本探测确认多页后启用 64 KiB 传输。写入前检查全部批次，内核报错仍可能部分生效，confirmed 仅表示回读符合请求
 
 ===/<repository>/docs/reviews/===
 2026-11-05-vfs-source-identity.md[SD4T]: F:对照 VFS 规则固定源对象和按路径重新查找在重命名、替换及已打开节点上的差异 | R:code:module/vfs/src/hybridmount.c | A:- | S:-
@@ -513,7 +513,7 @@ VFS_CLI.md[SB6M]: F:描述设备 VFS 控制命令、应答与运行态规则生�
 ===/<repository>/module/===
 boot-completed.sh[OR3T]: F:开机完成后尝试移除旧版本信号量目录，清理失败不影响启动结果 | R:- | A:- | S:-
 config.toml[FC5T]: F:为新安装提供模块源目录、后端、存储和附加分区的配置种子 | R:code:src/config.rs,code:module/customize.sh | A:- | S:-
-customize.sh[OV6S]: F:校验管理器与包架构并安装对应二进制，首装时铺配置和默认黑名单 | R:code:module/config.toml,code:xtask/src/main.rs | A:- | S:已有配置不覆盖；Wear 允许 arm64、arm、x64；非 arm64 去掉 VFS 预编译文件但保留源码
+customize.sh[OV6S]: F:验证根管理器和包架构，安装设备对应的可执行文件，初始化 Lua 目录、默认配置及黑名单，首次配置时用音量键选择后端 | R:code:module/config.toml,code:module/module_blacklist.toml | A:- | S:KernelSU 安装移除 ext4 兼容 LKM，arm64 仍保留 VFS 预编译模块。跳过 Lua 符号链接，已有配置时跳过选择向导
 emulated-soft-reboot.sh[OR4T]: F:把 ksud 的软重启阶段交给相邻 Hybrid Mount 二进制清理运行期资源 | R:code:src/runtime/mod.rs | A:runtime prepare-reboot | S:-
 metainstall.sh[OW6T]: F:调用管理器安装普通模块并将 system 下必要分区以顶层符号链接暴露 | R:code:xtask/src/main.rs | A:install_module,handle_partition,mark_replace | S:已有布局不移动或复制，两个动态安装钩子需要保留
 metamount.sh[OW4T]: F:将模块管理器的 metamount 启动阶段直接转交给相邻 Hybrid Mount 二进制 | R:code:src/boot_hook.rs | A:boot metamount | S:-
@@ -536,120 +536,29 @@ nuke.c[IB6S]: F:为 ext4 staging 提供非 KernelSU 内核端兼容模块，检�
 
 ===/<repository>/module/vfs/===
 README.md[SB6M]: F:说明 Hybrid Mount VFS 模块的来源、规则生命周期、兼容性、控制和构建 | R:code:module/vfs/src/PROVENANCE,code:src/vfs/backend.rs,code:module/vfs/setup.sh | A:- | S:对照本仓 hm1 和外部 NoMount 的线协议，不能把二者配置直接混用
-setup.sh[OV5S]: F:将 VFS 源码及构建声明接入内核 fs 树，支持移除接入 | R:code:module/vfs/src/Kconfig,code:tests/shell/vfs_setup.sh | A:--cleanup | S:发现已集成 NoMount 的内核树即停止，避免两个实现同时接管对象
+setup.sh[OV5S]: F:在内核树的 fs 或 common/fs 下接入 Hybrid Mount 源码，生成含头文件特性探测的 Kbuild 规则并支持撤销 | R:code:module/vfs/src/Kconfig,code:module/vfs/src/Makefile,code:tests/shell/vfs_setup.sh,code:tests/shell/vfs_xattr_feature.sh | A:--cleanup,--help | S:两套实现用不同密钥类型却会接管相同 inode 操作，检测到 NoMount 即拒绝接入。内建构建根据 fs.h 中的实际签名启用 iterate
 
 ===/<repository>/module/vfs/binaries/===
-list.txt[FV4T]: F:记录各 Android GKI 目标的 VFS 二进制摘要，供预编译文件完整性检查 | R:code:.github/workflows/kernel-module.yml | A:- | S:-
-sources.txt[FV4T]: F:保存构建 VFS 预编译模块的一组源文件综合摘要 | R:code:.github/workflows/kernel-module.yml,code:tests/shell/vfs_sources_digest.sh | A:- | S:-
+list.txt[FV4T]: F:按 Android/GKI 目标列出八个 hybridmount 内核模块的文件名和 SHA-256，供构建流程逐个校验产物 | R:code:.github/workflows/kernel-module.yml | A:- | S:-
+sources.txt[FV4T]: F:记录与随附 VFS 预编译模块对应的构建输入摘要，供源码一致性测试比对 | R:code:.github/workflows/kernel-module.yml,code:tests/shell/vfs_sources_digest.sh | A:- | S:按 hybridmount.c、hybridmount.h、Kconfig、Makefile 顺序对校验清单再哈希
 
 ===/<repository>/module/vfs/src/===
-Kconfig[FV4T]: F:定义内核内建 VFS 路径重定向子系统开关及默认值 | R:code:module/vfs/src/hybridmount.c | A:- | S:-
+Kconfig[FV4T]: F:声明 Hybrid Mount VFS 路径重定向子系统的三态开关，默认内建并选中内核密钥支持 | R:code:module/vfs/setup.sh,code:module/vfs/src/hybridmount.c | A:CONFIG_HYBRIDMOUNT | S:-
 LICENSE[SG3M]: F:保存 NoMount 派生内核 VFS 源码的 GPL 第二版许可 | R:code:module/vfs/src/PROVENANCE | A:- | S:-
-Makefile[FV4T]: F:通过 DDK 或已准备的 KDIR 编译外置 hybridmount 模块 | R:code:module/vfs/src/hybridmount.c,code:module/vfs/setup.sh | A:- | S:-
-PROVENANCE[SV5M]: F:记录 NoMount 基线提交、文件哈希、Hybrid Mount 分歧及同步检查 | R:code:module/vfs/src/hybridmount.c,code:module/vfs/src/hybridmount.h | A:- | S:-
+Makefile[FV5T]: F:以 DDK 或指定 KDIR 编译和清理外置 hybridmount 模块，按目标头文件探测 VFS 接口 | R:code:module/vfs/src/hybridmount.c,code:module/vfs/src/hybridmount.h,code:module/vfs/setup.sh | A:all,clean,KDIR | S:厂商回移使版本号不足以判断 iterate 和 xattr 的 __get 成员，内建构建由 setup.sh 另行生成探测逻辑
+PROVENANCE[SV6M]: F:记录 NoMount 初次导入、许可调整、历次选择性移植的提交和摘要，说明同步时须保留的 HM 差异 | R:code:module/vfs/src/hybridmount.c,code:module/vfs/src/hybridmount.h,code:src/mount/vfs/protocol.rs | A:- | S:初始摘要对应导入时原文件，06873ee3 摘要对应上游 Git 对象。协议 24 的多页协商属于 Rust 客户端，随包驱动仍为单页 hm1
 UPSTREAM_README.md[SV3T]: F:保留上游 NoMount 的内建与外置模块集成说明，以供来源对照 | R:code:module/vfs/src/PROVENANCE | A:- | S:-
-hybridmount.c[RB8L]: F:实现内核 VFS 规则发布、目录解析和代理对象生命周期，并注册受权限约束的控制入口 | R:code:module/vfs/src/hybridmount.h,code:src/vfs/protocol.rs | A:hybridmount_init,hybridmount_exit | S:规则替换发布新的不可变世代；已打开对象保留原路径引用，并在读者宽限期后释放退出资源
-hybridmount.h[RB7L]: F:定义 VFS 控制 ABI、代理对象表示、规则拓扑和同步及内核兼容辅助 | R:code:module/vfs/src/hybridmount.c,code:src/vfs/protocol.rs | A:HYBRIDMOUNT_VERSION,HYBRIDMOUNT_MAGIC_SIG | S:代理 ops 表首成员布局用于 VFS 分派；线协议身份与用户态实现保持一致
+hybridmount.c[RB9L]: F:通过内核密钥类型接收单页规则和隔离 UID 命令，挂接 VFS 操作实现按 fsuid 重定向、目录合并、白化和不透明目录，代理文件访问并回收规则 | R:code:module/vfs/src/hybridmount.h,code:src/mount/vfs/protocol.rs,code:src/mount/vfs/sys.rs,code:module/vfs/src/Makefile | A:hybridmount,hm_key_preparse,hm_process_payload,hybridmount_init,hybridmount_exit | S:入口要求 CAP_SYS_ADMIN，处理指针后返回 -ECANCELED，批量增删可部分生效并回填首错字节偏移。退役规则须等待 RCU 和 SRCU。原生目录全批被过滤且游标前进时须续读，到 EOF 才发虚拟项。缓存只复用凭据相同的 ext4 或 F2FS 只读普通文件，各代理独立维护偏移，拒绝异步直接 I/O
+hybridmount.h[RB8L]: F:定义 hm1 载荷、规则与目录节点的内存布局，维护路径 ART、同路径 UID 链和有序隔离表，适配内核遍历接口与虚拟目录游标 | R:code:module/vfs/src/hybridmount.c,code:src/mount/vfs/protocol.rs,code:module/vfs/src/Makefile | A:hm_payload,hm_rule_hdr,hm_del_hdr,hm_tree_insert,hm_pack_pos,hm_call_iterate | S:魔数 0x4859425249444D4F 同时作名称哈希种子，紧凑载荷含 4068 字节缓冲区。兼容调用的虚拟游标仅保留 16 位索引。规则快照的 backing_path 和 native_identity 仅供 RCU 下比较，禁止释放借用引用
 
 ===/<repository>/src/===
-boot_hook.rs[EW6S]: F:分派手动启动与两个管理器挂载阶段并发送满足条件的 KernelSU 完成通知 | R:code:src/pipeline.rs,code:module/metamount.sh,code:module/post-mount.sh | A:handle | S:挂载失败直接返回，不发送完成通知
-cli.rs[EB6T]: F:分派无参数启动和配置、状态、VFS、运行时等 CLI 命令 | R:code:src/pipeline.rs,code:src/state.rs,code:src/runtime/mod.rs | A:run | S:WebUI 消费标准输出的 JSON，诊断由日志通道承载
-config.rs[PC8L]: F:解析验证 TOML 配置及局部更新，处理模块规则、黑名单和 WebUI 表示 | R:code:src/module_id.rs,code:module/config.toml,code:src/sys/fs.rs | A:Config,ConfigPatch,load_for_boot,handle_save_config | S:启动保留对缺失和其他不可读状态的区别；独立黑名单不属于 WebUI 可写配置
-config_tests.rs[TC5L]: F:测试配置默认值、兼容持久化、部分更新、附加分区和黑名单边界 | R:code:src/config.rs,code:src/test_support.rs | A:- | S:-
-defs.rs[CC5S]: F:集中定义固定模块标识、设备运行路径、环境及挂载资源约定 | R:code:src/config.rs,code:src/state.rs | A:MODULE_ID | S:-
-errors.rs[CR6M]: F:提供运行期统一错误、结构化概况、原因链和恢复分类 | R:code:src/sys/process.rs | A:Error,ErrorClass,Result | S:重试策略消费结构化类别，不能从 Display 文字推断
-errors_tests.rs[TR4S]: F:检验 Rust 错误的路径和底层来源保留、重试分类及进程失败约定 | R:code:src/errors.rs,code:src/sys/process.rs | A:- | S:-
+defs.rs[CG7S]: F:集中定义模块身份、运行文件路径、引导保护标记、分区策略、模块状态标志及扩展属性名称，并校验安装脚本的一致性 | R:code:module/metainstall.sh,code:src/framework/config/mod.rs,code:src/framework/boot/mod.rs,code:src/mount/vfs/boot_guard.rs | A:MODULE_ID,MANAGED_PARTITIONS,CONFIG_PATH,VFS_BOOT_GUARD_PATH,VFS_LKM_BOOT_GUARD_PATH,NO_STORAGE_MODE | S:分区顺序须与安装脚本一致并排除 apex。没有 Overlay 暂存时用 none 表示存储模式，规则与内核模块加载分别使用独立保护文件
+errors.rs[CR7M]: F:为各子系统保留操作、路径及底层错误，统一判定暂时失败、永久失败和人工恢复，提供启动日志标签及 CLI 退出码 | R:code:src/platform/sys/process.rs,code:src/cli/vfs/mod.rs,code:src/errors_tests.rs | A:Result,Error,ErrorClass,IoError,ContextError,CausalError | S:分类取决于结构化原因，转成 Msg 后固定为永久失败。仅 VfsCliUsage 退出码为 2，其他错误均为 1。提供方不可用或版本不支持需人工恢复
+errors_tests.rs[TR4S]: F:验证错误上下文和来源链、I/O 与子进程失败的重试分类、计划冲突和 VFS 错误处理以及稳定日志标签 | R:code:src/errors.rs,code:src/platform/sys/process.rs | A:- | S:-
 logging.rs[RO5T]: F:初始化 Android logcat 或宿主 stderr 日志并安装 panic hook | R:code:src/main.rs | A:init,install_panic_hook | S:RUST_LOG 可覆盖默认级别
-main.rs[EG5T]: F:装配二进制模块与日志入口，将进程实参转交 CLI 并报告失败 | R:code:src/cli.rs,code:src/logging.rs | A:main | S:-
-module_id.rs[DS6M]: F:以验证类型承载用于扫描、配置和计划的模块 ID，保持原有序列化形状 | R:code:src/config.rs,code:src/scanner.rs,code:src/plan/mod.rs | A:ModuleId,TryFrom | S:构造时验证；线上 TOML 与 JSON 继续使用纯字符串
-module_status.rs[IU5M]: F:按本次挂载结果更新 root 管理器显示的模块描述 | R:code:src/defs.rs,code:src/sys/process.rs | A:update_description | S:-
-mount_tree.rs[DB8L]: F:在单一目标节点树记录各模块内容及独立结构来源，按后端提供执行视图 | R:code:src/scanner.rs,code:src/plan/mod.rs,code:src/magic_mount/exec.rs | A:MountTree,MountNode,MountSource | S:结构目录可按后端共用，实际内容贡献与借用的目录元数据要分开
-partitions.rs[DB7L]: F:读取挂载与路径证据，把模块逻辑分区统一映射到可见设备目标 | R:code:src/sys/mountinfo.rs,code:src/config.rs,code:src/plan/mod.rs | A:PartitionLayout,discover_layout,detect | S:解析后的根身份以同一可见命名空间为准，各后端不得自行重映射
-pipeline.rs[AW9L]: F:编排只读扫描、布局发现、规则规划、存储与各挂载后端，并提交结果或回滚 | R:code:src/plan/mod.rs,code:src/scanner.rs,code:src/runtime/boot.rs,code:src/storage/mod.rs | A:run_mount_pipeline,run_boot_pipeline | S:规划前探测 VFS；失败时按事务清理已产生资源，并写出确认状态与失败证据
-scanner.rs[ID7L]: F:只读扫描模块元数据、禁用和删除标记及分区节点，产出规划和显示记录 | R:code:src/module_id.rs,code:src/mount_tree.rs,code:src/plan/mod.rs | A:ModuleRecord,ModuleEntry,list_modules | S:目录删除标记终止后代扫描并优先于替换标记
-state.rs[PD8L]: F:保存模块列表、安装和启动状态快照，为 WebUI 提供状态查询与清理 | R:code:src/pipeline.rs,code:src/runtime/hot.rs,code:src/sys/fs.rs | A:RunState,AppModule,InstallState,write_scan_ret | S:快照表示已确认效果，不是实时挂载服务，计划目标不等于活动挂载
-test_support.rs[TQ4S]: F:为挂载树、临时文件和需命名空间的测试提供夹具与能力检查 | R:code:src/mount_tree.rs | A:Fixture,mount_source,require_mount_namespace | S:-
+main.rs[EG5T]: F:初始化日志与 panic 钩子，将实参交给命令分派并将错误映射为进程退出码 | R:code:src/cli/mod.rs,code:src/logging.rs,code:src/errors.rs | A:main | S:-
+test_support.rs[TQ5S]: F:为测试构造挂载源、分配自动回收的唯一临时目录，并为 Linux 挂载测试建立递归私有命名空间 | R:code:src/mount/model/mod.rs,code:src/platform/sys/mount.rs | A:mount_source,mount_source_at,Fixture,require_mount_namespace | S:隔离失败默认触发测试失败，仅显式设置 HYBRID_MOUNT_UNPRIVILEGED_TESTS 时才返回跳过信号
 timing.rs[RO5S]: F:对开机各阶段记录低开销计时与显式完成或中止状态 | R:code:src/pipeline.rs | A:PhaseTimer | S:提前离开作用域记录中止；日志不携带路径或环境值
-
-===/<repository>/src/magic_mount/===
-exec.rs[RB8L]: F:消费统一节点树执行 Magic Mount 的只读文件绑定、目录镜像、链接和 whiteout | R:code:src/mount_tree.rs,code:src/pipeline.rs,code:src/sys/transaction.rs | A:magic_mount,MagicMountResult | S:源模块目录只读；临时 staging 项和 whiteout 不计为已确认活动挂载
-exec_tests.rs[TB5L]: F:验证 Magic 真实与 staging 挂载、原生子挂载保留及失败后的状态统计 | R:code:src/magic_mount/exec.rs,code:src/sys/faults.rs | A:- | S:-
-mod.rs[RB3T]: F:声明 Linux 或 Android 专用 Magic Mount 执行模块，统一树由调用方提供 | R:code:src/magic_mount/exec.rs,code:src/mount_tree.rs | A:- | S:-
-
-===/<repository>/src/overlayfs/===
-mod.rs[RB3T]: F:组织 OverlayFS 的可移植纯逻辑与 Linux 或 Android 挂载操作 | R:code:src/overlayfs/overlayfs.rs,code:src/overlayfs/utils.rs | A:- | S:-
-overlayfs.rs[RB8L]: F:编排 OverlayFS 根和子挂载，拼接受限下层、回退挂载接口并记录实际效果 | R:code:src/overlayfs/utils.rs,code:src/sys/mountinfo.rs,code:src/pipeline.rs | A:mount_overlayfs,MountEffect | S:根失败交给事务清理；子挂载失败的状态必须与确认效果区分
-utils.rs[IB6M]: F:为 OverlayFS 和 ext4 提供 fsopen、重试和 loop 挂载底层操作 | R:code:src/overlayfs/overlayfs.rs,code:src/storage/ext4.rs | A:fsopen_mount,mount_ext4 | S:EBUSY 按有界重试处理
-
-===/<repository>/src/partitions/===
-tests.rs[TB5S]: F:测试分区别名、系统子目录、真实根挂载和可见性证据的选择 | R:code:src/partitions.rs | A:- | S:-
-
-===/<repository>/src/plan/===
-mod.rs[DB9L]: F:根据路径、模块和全局优先级构建共享树及后端操作，并拒绝不兼容的组合 | R:code:src/config.rs,code:src/mount_tree.rs,code:src/partitions.rs | A:build_plan,MountPlan,PlanInput | S:不可用 VFS 在规划时降级；真实文件和 whiteout 冲突在任何执行前裁决
-
-===/<repository>/src/runtime/===
-boot.rs[AR8M]: F:管理启动和软重启时的规则、UID 与真实挂载所有权快照 | R:code:src/runtime/ledger.rs,code:src/runtime/rules.rs,code:src/runtime/mounts.rs | A:start,stage_plan,finish,cleanup | S:不可用账本阶段拒绝清理；挂载清理成功后才能释放 KernelSU 注册
-device.rs[IR6S]: F:把运行期设备事实、init 挂载命名空间和 VFS Provider 封装为事务接口 | R:code:src/runtime/ledger.rs,code:src/vfs/backend.rs | A:boot_id,enter_init_namespace,load,Kernel | S:-
-hot.rs[AW8M]: F:根据设备、账本和模块资格分派纯 VFS 模块状态、加载、更新及卸载 | R:code:src/runtime/policy.rs,code:src/runtime/transaction.rs,code:src/state.rs | A:handle,refresh_snapshots | S:VFS 意图与锁保护变更；成功落盘后经 syncing 刷新快照再推进状态
-ledger.rs[PR8M]: F:持久化带阶段、代次、规则及真实挂载证据的运行账本，提供操作锁和恢复门禁 | R:code:src/runtime/device.rs,code:src/runtime/boot.rs,code:src/sys/fs.rs | A:Ledger,OperationLock,ledger_for_boot,save | S:账本绑定本次启动和挂载命名空间；同一操作锁文件保持固定 inode
-lifecycle.rs[DR6M]: F:纯函数检查旧状态可达性、原挂载冲突、规则确认和本次新增隔离 UID | R:code:src/runtime/boot.rs,code:src/runtime/rules.rs | A:legacy_mount_conflicts,legacy_snapshot_reachable,owned_uids,confirm_boot_rules | S:-
-mod.rs[EW4T]: F:组装运行时模块并面向设备 CLI 分派状态、热操作和软重启准备 | R:code:src/runtime/hot.rs,code:src/runtime/boot.rs | A:handle | S:-
-mounts.rs[DR8L]: F:从前后挂载快照捕获所有权，验证当前目标后按最深优先卸载 | R:code:src/runtime/ledger.rs,code:src/sys/mountinfo.rs,code:src/runtime/boot.rs | A:capture,validate,cleanup | S:任何卸载前先检查全部根和外部漂移，逐项验证卸载效果
-policy.rs[DB7M]: F:选择符合热操作条件的纯 VFS 模块并检查瞬时计划和已挂载布局冲突 | R:code:src/plan/mod.rs,code:src/runtime/ledger.rs,code:src/scanner.rs | A:plan_hot_module,ensure_layout_unchanged | S:已归账的实际挂载不能在运行时换后端，路径重叠按组件边界判断
-rules.rs[DR8L]: F:计算规则差异、验证所有权和外部规则保存，并对部分写入进行对账恢复 | R:code:src/runtime/transaction.rs,code:src/vfs/protocol.rs | A:SavedRule,RuleKernel,reconcile,verify_owned | S:先深后浅删旧规则，先浅后深发布期望规则，并回读确认作用域
-transaction.rs[AR8L]: F:在运行时协调 UID 状态与规则事务，并记录失败回滚和可重试账本 | R:code:src/runtime/ledger.rs,code:src/runtime/rules.rs | A:UidKernel,reconcile | S:仅在规则回滚得到验证后才撤销本次引入的隔离 UID
-
-===/<repository>/src/storage/===
-ext4.rs[RP7L]: F:依据暂存数据量和 inode 需求准备、格式化及检查 ext4 环回镜像 | R:code:src/storage/mod.rs,code:src/overlayfs/utils.rs,code:src/sys/mount.rs | A:- | S:首次挂载前需要检查；挂载失败时走有界修复重试
-mod.rs[RP7M]: F:依据配置及内核能力建立 tmpfs 或 ext4 暂存挂载并管理句柄 | R:code:src/storage/ext4.rs,code:src/sys/mount.rs,code:src/pipeline.rs | A:setup,setup_with_sources,StorageHandle | S:tmpfs 要求 xattr 支持，挂载传播和回收需按实际设备模式处理
-
-===/<repository>/src/sys/===
-faults.rs[TQ4M]: F:提供测试专用的一次性失败门和互斥辅助，覆盖挂载执行与回滚异常 | R:code:src/pipeline.rs,code:src/magic_mount/exec_tests.rs | A:- | S:-
-fs.rs[CR8L]: F:提供原子写入、路径清理、暂存复制、目录元数据与内核能力探测 | R:code:src/mount_tree.rs,code:src/runtime/ledger.rs | A:atomic_write,stage_overlay_tree,clone_directory_metadata | S:目标 rename 可见后父目录同步仍能失败；必需元数据错误应传播
-lkm.rs[IR7L]: F:统一选择适配的预编译内核模块并调用设备可能支持的加载器，按功能复核成功 | R:code:src/sys/process.rs,code:src/sys/nuke.rs,code:src/vfs/lkm.rs | A:LoadAttemptGuard,select_bundled_lkm_path,load_with_candidates | S:尝试前持久化熔断证据，正常退出才清除；成功依据调用方验收而非单个退出码
-lkm_compat.rs[IR5S]: F:提供由子命令触发的设备内核模块兼容加载入口及诊断处理 | R:code:src/sys/lkm_image.rs,code:src/sys/lkm.rs | A:handle | S:-
-lkm_image.rs[IR5M]: F:解析和校验内存中的内核模块 ELF，支持受约束的兼容性重试 | R:code:src/sys/lkm_compat.rs,code:src/sys/lkm_image_tests.rs | A:ModuleImage,load_with_vermagic_retry | S:随包 ko 不被改写
-lkm_image_tests.rs[TR4M]: F:验证 ELF 输入边界、符号解析和兼容重试的诊断匹配约束 | R:code:src/sys/lkm_image.rs | A:- | S:-
-mod.rs[CG3T]: F:组织挂载、文件、内核模块、进程和事务系统辅助并设置平台门禁 | R:- | A:- | S:-
-mount.rs[IR6M]: F:提供挂载点探测、tmpfs、即时卸载回滚和 e2fsck 修复接口 | R:code:src/sys/mountinfo.rs,code:src/sys/process.rs | A:is_mounted,mount_tmpfs,rollback_mount_target,repair_image | S:系统卸载立即发生，与 KernelSU try-umount 注册的语义不同
-mountinfo.rs[ID7M]: F:抽取当前命名空间挂载表并提供解码、目标查询、基线比较和排序 | R:code:src/runtime/mounts.rs,code:src/partitions.rs | A:MountEntry,MountSnapshot,mount_entries | S:-
-nuke.rs[IB5M]: F:为 ext4 暂存提供按管理器选择的可选内核集成，并记录支持与失败状态 | R:code:src/sys/lkm.rs,code:src/utils/ksu_driver.rs | A:nuke_ext4_sysfs | S:可选集成失败时保留已成功建立的暂存文件系统
-process.rs[RR7L]: F:执行结构化子进程请求并管理退出策略、超时和有界标准流捕获 | R:code:src/errors.rs,code:src/sys/process_tests.rs | A:run_command,CommandSpec,CaptureMode,ExitPolicy | S:输出到上限后持续排空防止子进程阻塞，直接子进程退出与管道收尾各有截止时间
-process_tests.rs[TR4S]: F:覆盖子进程输出截留、非 UTF8、退出状态和超时行为 | R:code:src/sys/process.rs | A:- | S:-
-temp.rs[RS6M]: F:分配不可预测且权限受限的运行暂存目录，按所有权清理 | R:code:src/pipeline.rs,code:src/magic_mount/exec.rs | A:RuntimeTempDir,create_random_dir | S:-
-transaction.rs[RR7M]: F:登记挂载副作用并以提交、主动回滚或析构兜底管理清理 | R:code:src/pipeline.rs | A:MountTransaction,RollbackReport | S:按逆序清理，区分始终清理、允许提交保留和仅失败回滚
-
-===/<repository>/src/utils/===
-ksu.rs[IR6S]: F:面向挂载流程暴露 KernelSU 能力探测、路径注册和释放 | R:code:src/utils/ksu_driver.rs,code:src/utils/ksu_umount.rs | A:init,send_unmountable,committed_unmounts,release_unmounts | S:注册只更新 KernelSU 清单，不执行立即卸载
-ksu_driver.rs[II6S]: F:发现、复制并持有 KernelSU 驱动描述符，为协议层提交类型化请求 | R:code:src/utils/ksu_protocol.rs,code:src/utils/ksu_driver_tests.rs | A:- | S:优先已有会话描述符，复制后单独拥有，失败发现可重试
-ksu_driver_tests.rs[TI4T]: F:验证 KernelSU 驱动描述符的筛选、优先级、复制所有权和缓存重试 | R:code:src/utils/ksu_driver.rs | A:- | S:-
-ksu_protocol.rs[II6M]: F:定义不依赖驱动发现的 KernelSU UAPI 布局及兼容请求 | R:code:src/utils/ksu_driver.rs | A:get_info_with,kpm_with,nuke_with | S:兼容 fallback 前重置部分写入的应答缓冲
-ksu_umount.rs[IR6M]: F:实现 KernelSU try-umount 注册记录、提交和仅本次拥有项的回滚 | R:code:src/utils/ksu.rs,code:src/runtime/ledger.rs | A:UmountCommand,Registrations,release | S:-
-mod.rs[CI6M]: F:提供目录与路径判断、SELinux 上下文读取及设置 | R:code:src/sys/fs.rs | A:ensure_dir_exists,lgetfilecon,getfilecon,lsetfilecon | S:先查实际扩展属性长度，分别处理随链接和不随链接
-
-===/<repository>/src/vfs/===
-backend.rs[IB7M]: F:协商 Hybrid Mount 或兼容 NoMount Provider 及应答版本，并统一规则与 UID 访问 | R:code:src/vfs/sys.rs,code:src/vfs/protocol.rs,code:src/vfs/lkm.rs | A:VfsProvider,KeyringKernel,select_provider | S:能应答但版本不兼容时不会触发加载替代实现
-backend_tests.rs[TB5S]: F:模拟 Provider 验证采纳、静默后一次加载、版本拒绝及失败诊断 | R:code:src/vfs/backend.rs | A:- | S:-
-boot_guard.rs[RR8L]: F:记录 VFS 内核变更和模块加载的持久守卫，并按构建、设备和对象身份解释残留标记 | R:code:src/vfs/lkm.rs,code:src/runtime/hot.rs,code:src/vfs/cli.rs | A:VfsBootGuard,inspect,arm_for_mutation | S:正常返回清除本次所建标记，异常退出保留证据以阻止重演；已存在标记不能被覆盖
-boot_guard_tests.rs[TR5M]: F:验证守卫的创建清理、已有标记保护和构建及模块身份归属 | R:code:src/vfs/boot_guard.rs | A:- | S:-
-cli.rs[EB7L]: F:解析设备 VFS 查询、规则及 UID 变更、守卫管理和显式加载命令 | R:code:src/vfs/control.rs,code:src/vfs/doctor.rs,code:src/vfs/boot_guard.rs | A:handle | S:参数验证先于 Provider 调用；危险清空要求明确范围和确认
-cli_tests.rs[TB5L]: F:校验 VFS CLI 参数规范化、旧别名、批量 UID 范围与清空确认 | R:code:src/vfs/cli.rs | A:- | S:-
-control.rs[AB7M]: F:以可替换传输执行运行态 VFS 批量操作，读回记录并输出逐项验证结果 | R:code:src/vfs/protocol.rs,code:src/vfs/backend.rs | A:Controller,Mutation,MutationReport | S:提交和读回分别有结果；部分确认和查询故障不能当全部成功
-control_tests.rs[TB5L]: F:用脚本化应答验证 VFS 控制器编码、分页及读回的路径、UID 和语义匹配 | R:code:src/vfs/control.rs,code:src/vfs/protocol.rs | A:- | S:-
-doctor.rs[IO6M]: F:以模块表、sysfs 和只读协议查询报告 VFS 存在方式、响应与状态 | R:code:src/vfs/backend.rs,code:src/vfs/cli.rs | A:VfsDoctorReport,classify_presence,summarize | S:诊断不会加载或卸载模块，失败探测通过报告字段表达
-doctor_tests.rs[TO4M]: F:验证内建、加载和缺失分类，以及模块表解析和诊断应答 | R:code:src/vfs/doctor.rs | A:- | S:-
-exec.rs[AB7S]: F:把规划树转成批量 VFS 规则与 UID 请求，并按策略解释读回差异 | R:code:src/plan/mod.rs,code:src/vfs/rule.rs,code:src/pipeline.rs | A:plan_rules,apply_rules,apply_rules_with_policy_diagnosed | S:整批回滚信息在设备调用前由流水线登记；严格模式与降级路径区分
-exec_tests.rs[TB5M]: F:以记录型内核检查规则和 UID 请求、统计、回滚输入与非严格降级 | R:code:src/vfs/exec.rs | A:- | S:-
-guard.rs[IS6T]: F:探测既存外部 VFS Provider 以及诊断基础设施错误，供加载安全决策 | R:code:src/vfs/lkm.rs,code:src/vfs/backend.rs | A:detect_foreign_nomount | S:探测失败也阻止自动加载第二个 Provider
-lkm.rs[IB7S]: F:选择随包 VFS 模块候选并以受保护的加载和协议验收建立 Provider | R:code:src/vfs/lkm_packages.rs,code:src/sys/lkm.rs,code:src/vfs/boot_guard.rs | A:load_hm_vfs,load_explicit | S:候选由当前内核线限制，最终以支持版本的应答验收
-lkm_packages.rs[FV4T]: F:记录 GKI 标签、内核主次版本和随包 VFS 文件名的确定性候选序 | R:code:.github/workflows/kernel-module.yml,code:src/vfs/lkm_target.rs | A:- | S:-
-lkm_target.rs[DB6M]: F:解析内核版本和 Android 标签，为当前内核选择本机兼容候选 | R:code:src/vfs/lkm_packages.rs,code:src/sys/lkm.rs | A:lkm_candidates,kernel_major_minor,select_lkm_filename | S:以 GKI 内核标签和主次版本为准，设备用户态版本只作诊断线索
-mod.rs[AB7M]: F:组织 VFS 用户态后端，按配置需求、Provider 状态和防护决定规划前可用性 | R:code:src/vfs/guard.rs,code:src/vfs/lkm.rs,code:src/plan/mod.rs | A:available,ensure_loaded_for_plan_with_guard,unavailable_is_fatal | S:先于计划探测；仅在请求 VFS 且严格模式启用时把不可用视为致命
-protocol.rs[IN8L]: F:以字节编解码实现内核命令页、规则记录及 UID 范围和分页解析 | R:code:module/vfs/src/hybridmount.h,code:src/vfs/backend.rs | A:RuleFormat,NmCommand,EncodedRule,build_payload | S:本仓协议身份和布局与内核头一致；外部 Provider 的格式能力按协商版本区分
-protocol_tests.rs[TN5L]: F:测试协议页字节布局、内核头一致性、规则分批及响应校验 | R:code:src/vfs/protocol.rs,code:module/vfs/src/hybridmount.h | A:- | S:-
-rule.rs[DB6S]: F:将统一树中的 VFS 贡献映射为插入、隐藏或不透明目录规则 | R:code:src/mount_tree.rs,code:src/vfs/protocol.rs | A:VfsRule,VfsAction,build_vfs_rules | S:普通目录提供结构；替换目录下的目录需保留不透明语义
-rule_tests.rs[TB4S]: F:验证节点树的文件、链接、whiteout、替换子树以及跨后端过滤规则 | R:code:src/vfs/rule.rs | A:- | S:-
-sys.rs[IN6S]: F:为 VFS 控制请求提供内核通道和页对齐缓冲，并处理平台返回 | R:code:src/vfs/protocol.rs,code:src/vfs/backend.rs | A:PageBuffer,KeyringChannel,add_key | S:-
 
 ===/<repository>/tools/notify/===
 Cargo.toml[FV5T]: F:声明独立通知工具二进制及其发布依赖，并锁定 Telegram 客户端兼容版本 | R:code:tools/notify/src/lib.rs,code:.github/workflows/notify-tool.yml | A:- | S:客户端升级须用原始 multipart 的 wire 测试确认 parse_mode
@@ -662,19 +571,19 @@ main.rs[EV4T]: F:解析通知工具的产物目录、发布标签和话题参数
 .gitignore[FV2T]: F:从 Git 排除 WebUI 的依赖、构建目录、本地环境文件和 lint 缓存 | R:- | A:- | S:-
 .prettierignore[FQ3T]: F:让 Prettier 跳过 pnpm 自己写入的锁文件，保留包管理器生成格式 | R:- | A:- | S:-
 LICENSE[SG3M]: F:记录 WebUI 的 Apache 2.0 许可、版权及分发条款 | R:- | A:- | S:-
-eslint.config.js[FQ4T]: F:定义 Vue 单文件组件和 TypeScript 的 ESLint 扁平配置及例外 | R:code:webui/package.json | A:- | S:-
+eslint.config.js[FQ4T]: F:组合 TypeScript 与 Vue 的扁平检查规则，约束类型导入和未使用变量，为两种界面设置模板例外 | R:code:webui/package.json | A:默认导出 ESLint 配置数组 | S:原生组件 slot 例外仅适用于 MD3 目录
 index.html[EU4T]: F:声明 WebView 挂载节点和视口，并经 flavor 别名入口加载应用 | R:code:webui/src/entry.ts,code:webui/vite.config.ts | A:- | S:-
-package.json[FV5T]: F:声明 WebUI 依赖与 Node、pnpm 要求，以及构建、lint、类型和测试命令 | R:code:webui/vite.config.ts,code:.github/workflows/lints.yml | A:dev,build,lint,test,typecheck | S:-
+package.json[FV5T]: F:声明 WebUI 的 Vue 与界面依赖、构建工具版本、开发预览、静态检查和测试命令 | R:code:webui/vite.config.ts,code:webui/eslint.config.js,code:webui/tests/wear-browser.mjs | A:dev,build,lint,test,typecheck,test:wear | S:最低 Node 版本为 24，指定 pnpm 11.22.0。常规测试串行执行 Vitest 和类型检查，Wear 浏览器测试单独运行
 prettier.config.js[FQ3T]: F:统一 WebUI Prettier 的行宽、引号、分号、尾逗号和换行处理 | R:code:webui/package.json | A:- | S:-
 tsconfig.app.json[FV4T]: F:描述 Vue DOM 应用源码的严格类型检查、Vite 类型和增量缓存位置 | R:code:webui/tsconfig.json | A:- | S:-
 tsconfig.json[FV3T]: F:以项目引用组合浏览器应用和 Node 构建工具的 TypeScript 检查 | R:code:webui/tsconfig.app.json,code:webui/tsconfig.node.json | A:- | S:-
 tsconfig.node.json[FV3T]: F:以 ESNext 和 bundler 解析类型检查 Node 侧 Vite 配置，禁止产出 | R:code:webui/vite.config.ts | A:- | S:-
-vite.config.ts[FV6T]: F:按普通版或穿戴版解析入口别名、隔离构建目录并注入模块标识，检查产物依赖未混入另一形态布局 | R:code:xtask/src/main.rs,code:webui/src/entry.ts,code:webui/src/main.ts,code:webui/src/main-wear.ts | A:- | S:穿戴版禁止 Miuix 与普通 Material 3 布局，普通版禁止穿戴布局；检查涵盖完整模块图
+vite.config.ts[FV6T]: F:按普通版或穿戴版解析前端入口别名、隔离产物目录并注入模块标识，在生成包时检查完整模块图 | R:code:xtask/src/main.rs,code:webui/src/entry.ts,code:webui/src/main.ts,code:webui/src/main-wear.ts | A:WEBUI_FLAVOR,MODULE_ID,@webui-entry | S:穿戴版拒绝 Miuix、MD3 布局及 @material/web，普通版拒绝穿戴布局及 @hanhanawa/wear-m3e-vue；未知形态直接报错
 
 ===/<repository>/webui/src/===
 App.vue[AU5T]: F:按界面偏好延迟加载普通版的 Miuix 或 Material 3 根组件 | R:code:webui/src/lib/stores/uiStore.ts,code:webui/src/ui/md3/App.vue,code:webui/src/ui/miuix/App.vue | A:- | S:-
 entry.ts[EU5T]: F:通过构建期别名导入当前发行形态的前端入口 | R:code:webui/vite.config.ts | A:- | S:-
-main-wear.ts[EU6T]: F:初始化用户偏好并强制 Material 3 样式，挂载独立穿戴版根组件和国际化 | R:code:webui/src/lib/stores/uiStore.ts,code:webui/src/ui/wear/App.vue,code:webui/src/lib/managerColors.ts | A:init | S:强制样式调用会把 md3 写入本地存储，并移除先前 Miuix 动态配色类
+main-wear.ts[EU6T]: F:启动手表端 Vue 应用，初始化界面偏好和语言，加载管理器配色并将 WearApp 挂载到页面 | R:code:webui/vite.config.ts,code:webui/src/lib/stores/uiStore.ts,code:webui/src/lib/managerColors.ts,code:webui/src/locales/index.ts,code:webui/src/ui/wear/App.vue | A:init,#app | S:必须等待界面状态初始化完成，配色样式表异步加载。Wear 构建会拒绝引入 MD3、MIUIX 或 Material Web 依赖
 main.ts[EU6T]: F:初始化用户偏好、可选管理器配色与国际化并挂载普通版前端 | R:code:webui/src/App.vue,code:webui/src/lib/stores/uiStore.ts,code:webui/src/lib/managerColors.ts | A:init | S:-
 style.css[FU4T]: F:设置主题共用的字体、滚动和根布局基础 | R:code:webui/src/main.ts | A:- | S:页面间距由各主题负责，公共样式不叠加页面 padding
 vite-env.d.ts[FU4T]: F:声明模块标识环境变量、Miuix 模块和发行形态入口别名，供 TypeScript 检查使用 | R:code:webui/vite.config.ts | A:- | S:-
@@ -708,7 +617,7 @@ sysStore.ts[AU6S]: F:向界面提供设备、版本、可用后端和启动状�
 uiStore.ts[PU5S]: F:持久化语言、主题与动态色偏好，管理导航及主题可接管的提示 | R:code:webui/src/locales/index.ts | A:uiStore | S:-
 
 ===/<repository>/webui/src/locales/===
-en-US.json[FL5S]: F:提供英语界面消息及其他语言缺项的默认回退，包含运行时模块操作文本 | R:code:webui/src/locales/index.ts | A:- | S:-
+en-US.json[FL5M]: F:提供英文默认及回退消息，覆盖启动保护、挂载诊断、路径规则、会话操作与手表端导航搜索 | R:code:webui/src/locales/index.ts,code:webui/src/lib/stores/uiStore.ts | A:lang.display,status.mountTargetCount,status.mountDetails,runtime,wear.pagePosition | S:语言切换先加载此表，其他语言缺键时依赖它。挂载目标数量与详情包含单复数分支，须保留命名插值
 es-ES.json[FL3S]: F:提供西班牙语浏览标签、状态提示、配置和模块管理文本 | R:code:webui/src/locales/index.ts | A:- | S:-
 fr-FR.json[FL3S]: F:提供法语界面菜单、配置、模块与热操作消息 | R:code:webui/src/locales/index.ts | A:- | S:-
 id-ID.json[FL3S]: F:提供印度尼西亚语的状态、配置、模块和界面导航消息 | R:code:webui/src/locales/index.ts | A:- | S:-
@@ -716,11 +625,12 @@ index.ts[IL6T]: F:发现并按需加载本地化消息，设置英语回退、�
 it-IT.json[FL3S]: F:提供意大利语页面、设备状态、配置和模块交互翻译 | R:code:webui/src/locales/index.ts | A:- | S:-
 ja-JP.json[FL3S]: F:提供日语状态、配置、模块和项目信息按钮文本 | R:code:webui/src/locales/index.ts | A:- | S:-
 pt-BR.json[FL3S]: F:提供巴西葡萄牙语界面消息及运行时模块操作翻译 | R:code:webui/src/locales/index.ts | A:- | S:-
+pt-PT.json[FL3S]: F:提供葡萄牙地区葡语的启动快照、挂载统计、模块管理、配置及当前会话操作文案 | R:code:webui/src/locales/index.ts,code:webui/src/locales/en-US.json | A:lang.display,status,config,modules,info,runtime | S:缺少 wear 消息组，手表专用键依赖英文回退
 ru-RU.json[FL3S]: F:提供俄语的状态、配置、模块、图标标签关联和项目信息文本 | R:code:webui/src/locales/index.ts | A:- | S:-
 tr-TR.json[FL3S]: F:提供土耳其语的状态、配置、模块和信息翻译及内容描述 | R:code:webui/src/locales/index.ts | A:- | S:-
 uk-UA.json[FL3S]: F:提供乌克兰语页面导航、设备状态、模块管理和配置文本 | R:code:webui/src/locales/index.ts | A:- | S:-
 vi-VN.json[FL3S]: F:提供越南语导航、设备状态、挂载配置和模块界面消息 | R:code:webui/src/locales/index.ts | A:- | S:-
-zh-CN.json[FL4S]: F:提供简体中文的设备状态、挂载配置、模块、运行操作和诊断消息 | R:code:webui/src/locales/index.ts | A:- | S:-
+zh-CN.json[FL4M]: F:提供简体中文界面的熔断确认、挂载状态、规则管理、热挂载和手表端分页搜索提示 | R:code:webui/src/locales/index.ts,code:webui/src/locales/en-US.json | A:lang.display,status,config,modules,runtime,wear | S:手表分页须保留 label、index 和 count 三个插值名
 zh-TW.json[FL3S]: F:提供繁体中文的状态、配置、模块和项目信息消息 | R:code:webui/src/locales/index.ts | A:- | S:-
 
 ===/<repository>/webui/src/ui/md3/===
@@ -773,15 +683,19 @@ status.vue[AU6L]: F:在 Miuix 汇总挂载状态、启动诊断和守卫，并�
 useSwipePager.ts[DU6M]: F:将指针与触摸滑动转为页面进度、标签提交和访问范围 | R:code:webui/src/ui/miuix/MiuixLayout.vue | A:useSwipePager | S:越界使用阻尼；取消或卸载时收尾指针和待执行动画
 
 ===/<repository>/webui/src/ui/wear/===
-App.vue[AU5T]: F:复用 Material 3 的状态、配置、模块和信息页，为穿戴版布局提供页面与本地化标题 | R:code:webui/src/ui/wear/WearLayout.vue,code:webui/src/ui/md3/pages/status.vue,code:webui/src/ui/md3/pages/config.vue,code:webui/src/ui/md3/pages/modules.vue,code:webui/src/ui/md3/pages/info.vue | A:- | S:-
-WearLayout.vue[AU5S]: F:为穿戴设备提供 Material 页面菜单、纵向内容和轻量提示布局 | R:code:webui/src/ui/md3/App.vue,code:webui/src/lib/stores/sysStore.ts | A:- | S:按首次访问才挂载页面，之后保留已访问组件
-wear.css[FU4M]: F:设置穿戴端紧凑导航、内容宽度、滚动和触摸控件，并复用 Material 色彩 | R:- | A:- | S:-
+App.vue[AU4T]: F:将穿戴版应用根节点交给独立的 Wear 布局渲染 | R:code:webui/src/ui/wear/WearLayout.vue | A:- | S:-
+WearLayout.vue[AU6M]: F:组装穿戴端四个主页和详情导航，适配宿主屏幕、旋钮、确认弹窗及弧形提示 | R:code:webui/src/ui/wear/host.ts,code:webui/src/ui/wear/navigation.ts,code:webui/src/ui/wear/pages/DetailScreen.vue | A:- | S:确认项保留在导航历史中但从页面栈过滤，返回待完成时禁止重复确认
+host.ts[IU5T]: F:读取并校验 Wear WebView 环境，响应宿主变化并提供旋钮目标重置 | R:code:webui/src/ui/wear/WearLayout.vue | A:useWearHost,wear-environment-change | S:桥接缺失按圆屏和单位缩放处理，已提供但版本或字段无效时抛错
+icons.ts[CU3T]: F:集中提供穿戴管理页面的矢量路径和由字典键派生的图标名类型 | R:code:webui/src/ui/wear/components/ManagerIcon.vue | A:managerIcons,ManagerIconName | S:-
+navigation.ts[AU6S]: F:定义穿戴页面路由和模式标签，通过 Vue 注入共享浏览器历史、页面参数及返回状态 | R:code:webui/src/ui/wear/WearLayout.vue,code:webui/src/ui/wear/pages/DetailScreen.vue | A:WearScreen,ModuleSearch,provideWearNavigation,useWearNavigation | S:历史记录仅保存会话与条目标识等可序列化数据，草稿与回调保留在内存映射。等待返回期间阻止重复导航
+searchHistory.ts[PD3T]: F:以本地存储和响应式列表维护穿戴端已安装模块的最近十条搜索词，支持去重置顶和逐项删除 | R:code:webui/src/ui/wear/pages/SearchPage.vue | A:searchHistory.queries,searchHistory.record,searchHistory.remove | S:读取异常回退空列表，写入成功后才更新内存；新增词由调用方去空白
+wear.css[FU4L]: F:基于穿戴组件主题变量适配圆屏和方屏，定义加载遮罩、列表导航、搜索、挂载统计、模块卡片及长文本滚动样式 | R:code:webui/src/ui/wear/WearLayout.vue | A:- | S:圆屏列表关闭视口蒙版，卡片内容随各行变换单独淡出
 
 ===/<repository>/xtask/===
 Cargo.toml[FV4T]: F:声明 xtask 的包、工作区 lint 和模块构建分发依赖 | R:code:Cargo.toml,code:xtask/src/main.rs | A:- | S:-
 
 ===/<repository>/xtask/src/===
-main.rs[XV8L]: F:编排普通版和穿戴版 WebUI、Android 多架构构建、独立暂存与 ZIP，生成版本及更新元数据并调用通知助手 | R:code:xtask/src/vfs_package.rs,code:xtask/src/zip_ext.rs,code:webui/vite.config.ts,code:.github/workflows/release.yml | A:build,release-version,update-json,notify | S:两种包共用模块 ID，穿戴版仅含 arm64、armv7、x86_64 并使用独立更新渠道；暂存清空旧前端和二进制；riscv64 需 NDK r27 与 nightly 源码构建标准库；正式版版本码高于同版预发布
+main.rs[XV8L]: F:校验 VFS 预编译模块，编排普通版和穿戴版前端构建、Android 交叉编译、独立暂存与 ZIP 打包，生成版本及更新元数据并调用通知助手 | R:code:xtask/src/vfs_package.rs,code:xtask/src/zip_ext.rs,code:webui/vite.config.ts,code:.github/workflows/release.yml | A:build,release-version,update-json,notify | S:两版共用模块 ID，穿戴版仅含 arm64、armv7、x86_64 并独立更新；riscv64 需 NDK r27 以上和 nightly 源码构建标准库。暂存重建前端与用户态二进制，仅从两处内核源码树清理 Kbuild 产物。正式版版本码高于同版预发布
 vfs_package.rs[XV6T]: F:在打包前核对 VFS 模块的源摘要、产物摘要与加载候选矩阵 | R:code:src/vfs/lkm_packages.rs,code:module/vfs/binaries/sources.txt,code:module/vfs/binaries/list.txt | A:verify | S:拒绝额外、缺失、重复或摘要不匹配的产物
 zip_ext.rs[XV5S]: F:递归生成模块 ZIP，在路径层选择压缩和文件选项并按名称排序 | R:code:xtask/src/main.rs | A:zip_create_from_directory_with_options | S:-
 
@@ -790,3 +704,166 @@ zip_ext.rs[XV5S]: F:递归生成模块 ZIP，在路径层选择压缩和文件�
 
 ===/<repository>/docs/superpowers/specs/===
 2026-11-25-wear-package-design.md[SV4T]: F:记录首次 Wear 分包设计的共享后端、独立前端和双渠道发布方案 | R:code:xtask/src/main.rs,code:webui/src/main-wear.ts | A:- | S:文档的双 ARM 范围属于初始设计，新增架构以当前构建与安装器为准
+
+===/<repository>/src/cli/===
+config.rs[EC6T]: F:为 WebUI 输出配置与 tmpfs 扩展属性能力，解码十六进制 UTF-8 JSON 补丁并持久化，支持重置默认配置 | R:code:src/cli/mod.rs,code:src/framework/config/mod.rs,code:src/platform/sys/fs.rs | A:show-config,save-config --payload,gen-config | S:能力探测出错按不支持展示。读取损坏的主配置可展示默认值，保存补丁时必须传播解析失败以保护原文件
+mod.rs[EU8S]: F:按首参数分发挂载、启动钩子、配置、状态查询、运行时模块操作与 VFS 控制命令，生成版本和错误清理响应 | R:code:src/main.rs,code:src/cli/config.rs,code:src/cli/runtime.rs,code:src/cli/vfs/mod.rs,code:src/framework/boot/mod.rs,code:src/framework/boot/hook.rs,code:src/framework/state/mod.rs | A:run,boot,version,clear-mount-errors,lkm-load,emulated-soft-reboot | S:无参数直接执行挂载管线，裸 boot 走 Manual 钩子并应用启动代次判断。boot 只额外接受单个 metamount 或 post-mount 参数
+runtime.rs[EU5T]: F:在 Linux 和 Android 上分发运行时状态查询、重启前清理与单模块加载、卸载、重载命令 | R:code:src/cli/mod.rs,code:src/framework/runtime/mod.rs,code:src/framework/runtime/boot.rs | A:runtime status,runtime prepare-reboot,runtime load,runtime unload,runtime reload | S:模块操作先校验 ModuleId，prepare-reboot 直接调用启动资源清理
+
+===/<repository>/src/cli/config/===
+tests.rs[TC4T]: F:验证配置命令的参数提取、十六进制解码、补丁保存回读和损坏文件保护 | R:code:src/cli/config.rs,code:src/framework/config/mod.rs | A:- | S:-
+
+===/<repository>/src/cli/vfs/===
+mod.rs[EU8L]: F:解析 VFS 命令和别名，校验路径与 UID 范围，执行提供方诊断、显式加载、启动保护管理及规则和隔离表操作，输出文本或 JSON 回读结果 | R:code:src/cli/mod.rs,code:src/mount/vfs/control.rs,code:src/mount/vfs/protocol.rs,code:src/mount/vfs/boot_guard.rs,code:src/mount/vfs/doctor.rs,code:src/framework/runtime/ledger.rs | A:handle,vfs rule,vfs uid,vfs guard,vfs load,vfs doctor | S:路径按词法归一化且单条须短于 4096 字节，记录容量交给协商后的控制器校验。加载、修改和清除保护共用操作锁，清空须 --yes。批次可能部分生效，回读未完全确认时先输出报告再返回失败
+tests.rs[TU5L]: F:验证 VFS 子命令别名、路径和 UID 范围、清空确认、参数退出码以及规则、诊断和启动保护的文本与 JSON 契约 | R:code:src/cli/vfs/mod.rs,code:src/mount/vfs/protocol.rs,code:src/errors.rs | A:- | S:用 4080 字节路径检查长记录可进入协商，4096 字节路径须在接触提供方前以退出码 2 拒绝
+
+===/<repository>/src/framework/boot/===
+custom.rs[AE7M]: F:在启动事务中执行 Lua 钩子请求的绑定、Overlay 和 VFS 挂载，记录实际目标并登记暂存清理与回滚 | R:code:src/framework/boot/mod.rs,code:src/framework/extension/api/v1.rs,code:src/framework/runtime/hook_vfs.rs,code:src/platform/sys/transaction.rs,code:src/mount/overlayfs/exec.rs | A:HookEffects::apply | S:绑定源缺失时跳过，目标缺失时镜像已有祖先并移动暂存挂载，回滚对象是实际祖先。VFS 缺失时由 vfs_strict 决定失败或跳过
+hook.rs[AW7S]: F:按启动阶段和 APATCH 环境选择挂载时机，成功后按需调用 ksud 通知 KernelSU | R:code:module/metamount.sh,code:module/post-mount.sh,code:src/cli/mod.rs,code:src/framework/boot/mod.rs | A:Stage,run | S:APATCH=true 时延至 post-mount，避免生成源文件时截断系统视图。手动阶段总执行，仅非 APatch 的 metamount 成功后通知，通知失败只记警告
+mod.rs[AW9L]: F:进入 init 命名空间并串行执行启动挂载，读取配置和 Lua 扩展、扫描规划、按序执行 Overlay、Magic 与 VFS，确认目标并写入模块快照和运行状态 | R:code:src/framework/runtime/boot.rs,code:src/framework/config/mod.rs,code:src/framework/extension/mod.rs,code:src/framework/boot/custom.rs,code:src/framework/plan/mod.rs,code:src/mount/vfs/exec.rs,code:src/platform/sys/transaction.rs,code:src/framework/state/mod.rs | A:run_mount_pipeline,run_boot_pipeline,pipeline_stats,merge_active_mounts,staged_overlay_path | S:启动钩子遇 ready 跳过重复执行。规划前探测 NoMount 并判定严格模式，防止规划降级掩盖错误。普通挂载靠 mountinfo 确认，VFS 靠规则回读，失败先定向清理本批，清理失败必须报错。提交前快照或状态保存失败触发回滚，提交后状态补写失败保留挂载
+
+===/<repository>/src/framework/config/===
+mod.rs[PC8L]: F:定义挂载配置和补丁，处理 TOML 升级兼容、独立黑名单、额外分区筛选与 VFS 需求判定，生成 WebUI 响应并原子保存配置 | R:code:src/defs.rs,code:src/cli/config.rs,code:src/framework/boot/mod.rs,code:src/mount/model/mode.rs,code:src/platform/sys/fs.rs,code:module/module_blacklist.toml | A:Config,ConfigPatch,Config::load_for_boot,Config::load_or_default,Config::apply_patch,save_patch | S:启动仅在父目录存在且主文件确实缺失时采用默认值，展示可容忍主配置损坏，黑名单异常始终报错。保存拒绝符号链接。补丁按模块合并，显式 null 清除模块默认模式，paths 整表替换，replace_rules 先清空旧规则
+tests.rs[TC6L]: F:验证配置升级保留规则、启动与展示的错误策略、分区筛选、黑名单校验、补丁合并、保存保护和 VFS 选择条件 | R:code:src/framework/config/mod.rs,code:src/test_support.rs,code:module/module_blacklist.toml | A:- | S:额外分区在 system 下遇悬空链接或检查失败也须排除。仅配置隔离 UID 和严格模式不会请求加载 VFS
+
+===/<repository>/src/framework/extension/api/===
+mod.rs[LE5T]: F:汇集两版 Lua 扩展的挂载命令与模块编辑类型，统一检查字符串实参数量和路径组件 | R:code:src/framework/extension/api/v1.rs,code:src/framework/extension/api/v2.rs | A:HookMount,HookPhase,MountKind,ModuleEdits | S:拒绝空输入、控制字符及父目录组件，移除当前目录组件后由各 API 校验绝对或相对路径
+v1.rs[IE6S]: F:为 Lua API 1 的 before 和 after 回调临时提供三种挂载函数，收集带脚本来源和阶段的挂载命令 | R:code:src/framework/extension/api/mod.rs,code:src/framework/extension/core.rs,code:src/framework/boot/custom.rs | A:HookPhase,HookMount,MountKind,Hooks::collect | S:回调可省略。源允许相对路径，目标必须是非根绝对路径。函数仅在回调作用域内有效，实际挂载延后执行
+v2.rs[IE7S]: F:执行 Lua API 2 模块回调，收集跳过、屏蔽、移除、替换和挂载方式修改，按最近替换祖先解析源路径 | R:code:src/framework/extension/mod.rs,code:src/framework/extension/api/mod.rs,code:src/mount/model/layout.rs,code:src/framework/scan/mod.rs | A:ModuleEdits,Hook::collect,skip,remove,replace,change_mount | S:load 必须是无参且非可变参数的 Lua 函数。skip 清空既有编辑并忽略后续修改。移除禁止指向分区根，替换源须绝对，目标须为已知分区下的模块相对路径
+
+===/<repository>/src/framework/extension/===
+core.rs[RE7S]: F:按文件名加载 Lua 扩展，为每个脚本创建独立虚拟机、设置受保护的全局常量并按头声明注册全局或模块回调 | R:code:src/framework/extension/header.rs,code:src/framework/extension/mod.rs,code:src/framework/extension/api/v1.rs,code:src/framework/extension/api/v2.rs | A:Extensions::load,Script::callback,Script::error | S:目录缺失视为空，目录符号链接报错，脚本仅取普通 .lua 文件。只执行文本块，移除动态加载入口，跨版本回调名及挂载函数名保留
+header.rs[IE5T]: F:跳过 Lua 行注释和长注释，解析字面量 API 声明及模块标识，返回脚本类型和保留行号的正文 | R:code:src/framework/extension/core.rs,code:src/mount/model/id.rs | A:Header,parse | S:API 2 须先声明带引号且通过 ModuleId 校验的 MODULE，头部以等量换行替代以维持报错行号
+mod.rs[AE7T]: F:管理全局与分模块的 Lua 钩子，按阶段汇总挂载命令，按模块合并编辑并校验分区根替换 | R:code:src/framework/extension/core.rs,code:src/framework/extension/api/v1.rs,code:src/framework/extension/api/v2.rs,code:src/framework/boot/mod.rs | A:Extensions,Extensions::commands,Extensions::module_edits | S:任一脚本设置 skip 后立即停止调用该模块后续脚本。未被排除的分区根替换须通过 symlink_metadata 确认为目录
+tests.rs[TE6M]: F:通过 Lua 脚本与模块夹具验证虚拟机隔离、回调顺序、路径校验、跳过语义及三种挂载后端的规划结果 | R:code:src/framework/extension/mod.rs,code:src/framework/scan/mod.rs,code:src/framework/plan/mod.rs,code:src/mount/vfs/rule.rs | A:- | S:跨模块用例要求 remove 形成白化并压过其他模块，block 只屏蔽本模块，源文件须保留
+
+===/<repository>/src/framework/===
+mod.rs[AG4T]: F:组织启动、配置、扩展、规划、运行时、扫描和状态模块供命令层调用 | R:code:src/framework/boot/mod.rs,code:src/framework/runtime/mod.rs | A:- | S:-
+
+===/<repository>/src/framework/plan/===
+mod.rs[DB9L]: F:将模块内容和路径规则映射到共享挂载树与分层操作，裁决类型、遮蔽和替换冲突 | R:code:src/framework/scan/mod.rs,code:src/mount/model/plan.rs,code:src/mount/model/tree.rs,code:src/framework/config/mod.rs | A:build_plan,PlanInput,ModuleRulesView | S:Lua 模式覆盖同键配置后再按最长路径匹配，VFS 不可用时转为忽略。Magic 替换目录不得含 Overlay 后代，VFS 不透明目录独占子树
+
+===/<repository>/src/framework/runtime/===
+boot.rs[AR8M]: F:记录启动前基线与待执行计划，核对最终挂载、规则和新增隔离 UID 并负责软重启清理 | R:code:src/framework/runtime/ledger.rs,code:src/framework/runtime/mounts.rs,code:src/framework/runtime/lifecycle.rs | A:start,stage_plan,finish,cleanup | S:旧快照和未登记规则只作诊断，不能据此认领或卸载。中断的 applying 与 error 阶段拒绝猜测清理，释放挂载后才释放管理器注册
+device.rs[IR6S]: F:按本次启动和 PID 1 挂载命名空间加载账本，用协商后的内核通道实现规则与 UID 事务 | R:code:src/framework/runtime/ledger.rs,code:src/mount/vfs/backend.rs,code:src/mount/vfs/protocol.rs | A:load,Kernel | S:既有所有权要求提供者一致，范围规则无法用账本表示，读取时排除。变更前先编码全部记录
+hook_vfs.rs[AB7T]: F:在启动挂载事务中为 Lua 请求预检 VFS 目标，保存待应用规则并登记撤销操作 | R:code:src/framework/runtime/rules.rs,code:src/framework/runtime/ledger.rs,code:src/platform/sys/transaction.rs | A:apply | S:拒绝与待执行计划路径重叠及提供者变更，仅回滚本次增加的 UID
+hot.rs[AW8M]: F:查询模块热操作资格，串行执行加载、重载或卸载，并同步模块和启动快照 | R:code:src/framework/runtime/policy.rs,code:src/framework/runtime/transaction.rs,code:src/framework/state/mod.rs | A:status_report,apply_module,refresh_snapshots | S:先验证账本、内核所有权和挂载身份。新所有权以 syncing 持久化，快照写完后才能转到 ready
+ledger.rs[PR8M]: F:保存带启动身份、阶段、挂载、规则和注册清单的运行账本，提供进程互斥与模块所有权查询 | R:code:src/framework/runtime/boot.rs,code:src/framework/runtime/device.rs,code:src/framework/runtime/rules.rs | A:Ledger,OperationLock,ledger_for_boot,owned_module_ids,save | S:跨物理重启重建账本，同次启动命名空间漂移则拒绝复用。模块快照不证明所有权，锁文件始终保留同一 inode
+lifecycle.rs[DR6M]: F:核对旧快照可达性与挂载冲突、启动规则确认和隔离 UID 增量 | R:code:src/framework/runtime/boot.rs,code:src/framework/runtime/rules.rs | A:legacy_mount_conflicts,legacy_snapshot_reachable,owned_uids,confirm_boot_rules | S:仅请求且回读存在并排除启动前已存在的 UID 才能归账
+mod.rs[AR6T]: F:组织运行时组件，为模块查询提供同一次读取的布局、快照、归属和 Lua 编辑 | R:code:src/framework/runtime/ledger.rs,code:src/framework/runtime/hot.rs,code:src/framework/scan/partitions/mod.rs | A:module_query_context,ModuleQueryContext,apply_module,status_report | S:仅在 ready、syncing 或 incomplete 且布局存在时复用快照，设备回退探测先进入 init 命名空间
+mounts.rs[DR8L]: F:从精确目标提取新增挂载身份，预检全部挂载栈并从深到浅卸载和回读 | R:code:src/framework/runtime/ledger.rs,code:src/platform/sys/mountinfo.rs,code:src/framework/runtime/boot.rs | A:capture,validate,cleanup,runtime_mount_targets | S:依靠基线 ID 判断重试中已消失的目标，卸载前再次核对可见挂载，外部覆盖或新增后代会阻止清理
+policy.rs[DB7M]: F:为热操作筛选纯 VFS 模块并校验涉及分区的布局、现有归属和路径重叠 | R:code:src/framework/plan/mod.rs,code:src/framework/runtime/ledger.rs,code:src/mount/model/layout.rs | A:plan_hot_module,ensure_layout_unchanged,paths_overlap | S:临时加载可忽略持久禁用标记，重载也检查源已消失的旧规则，已拥有真实挂载的模块需要重启才能切换
+rules.rs[DR8L]: F:验证自有规则及外部冲突，按层级提交变更，通过读回核实结果并恢复部分失败 | R:code:src/framework/runtime/transaction.rs,code:src/framework/runtime/device.rs | A:RuleKernel,SavedRule,preflight,verify_owned,reconcile | S:路径冲突涵盖不同 UID，允许自动生成的结构父目录。先删深层再从浅层发布，语义相同也重新固定源对象，回滚无法还原已经消失的源 inode
+transaction.rs[AR8L]: F:先记录热操作意图，再协调隔离 UID 和规则发布、回读及失败恢复 | R:code:src/framework/runtime/rules.rs,code:src/framework/runtime/ledger.rs,code:src/framework/runtime/hot.rs | A:UidKernel,reconcile | S:先确认隔离再发布规则，只有规则已验证恢复才撤销新增 UID。恢复不完整保留意图与错误阶段，成功由调用方连同快照完成提交
+
+===/<repository>/src/framework/scan/===
+mod.rs[ID7L]: F:只读扫描模块属性、分区内容和控制标记，合入 Lua 编辑并生成按标识排序的模块记录 | R:code:src/mount/model/id.rs,code:src/framework/extension/mod.rs,code:src/framework/plan/mod.rs | A:ModuleRecord,ModuleEntry,list_modules,list_modules_with | S:模块根不可读和重复有效 ID 终止扫描，单项无效则跳过。有效目录删除标记优先于替换并停止采集后代
+
+===/<repository>/src/framework/scan/partitions/===
+mod.rs[IB7M]: F:结合挂载表与路径证据解析系统分区、别名和可见子挂载，生成统一分区布局 | R:code:src/mount/model/layout.rs,code:src/platform/sys/mountinfo.rs,code:src/framework/scan/partitions/tests.rs | A:LayoutSnapshot,PathEvidence,discover_layout,detect,detect_with_mounts | S:探测失败不能当路径缺失，别名必须指向同一可见树，设备号一致仍需核对子挂载
+tests.rs[TB5S]: F:验证双向分区别名、子目录布局、可见挂载身份和异常路径的局部拒绝 | R:code:src/framework/scan/partitions/mod.rs,code:src/mount/model/layout.rs | A:- | S:-
+
+===/<repository>/src/framework/state/===
+description.rs[IU5M]: F:根据存储方式、后端计数和 VFS 可用性生成模块描述，尝试临时覆盖并回退更新属性文件 | R:code:src/defs.rs,code:src/platform/sys/process.rs | A:update_description | S:未启用 Overlay 暂存时不宣称使用 ext4，描述更新失败仅记录告警
+mod.rs[PD8L]: F:持久化启动与模块快照，合并当前安装信息并支持状态、兼容性和错误标记查询清除 | R:code:src/framework/runtime/mod.rs,code:src/framework/boot/mod.rs,code:src/framework/scan/mod.rs | A:RunState,AppModule,InstallState,modules,status,write_scan_ret | S:挂载标记来自执行结果。查询不回写快照，已移除的模块须有本次启动的所有权证明才继续显示。区分状态缺失、损坏与读取失败
+
+===/<repository>/src/mount/magic_mount/===
+exec.rs[RB8L]: F:执行 Magic 文件只读绑定和目录暂存、原生镜像与移动，记录模块贡献和挂载效果 | R:code:src/mount/model/tree.rs,code:src/platform/ksu.rs,code:src/platform/sys/mount.rs | A:magic_mount,MagicMountStats,MagicMountResult | S:临时绑定用暂存位置回滚，管理器只注册最终真实目标。白化与符号链接可算模块贡献但不计挂载点，原生镜像仍记录最终身份
+exec_tests.rs[TB5L]: F:验证原生嵌套挂载保留、暂存与最终目标登记、只读重挂失败和执行统计 | R:code:src/mount/magic_mount/exec.rs,code:src/platform/sys/faults.rs | A:- | S:-
+mod.rs[RB3T]: F:仅在 Linux 和 Android 引入消费共享树的 Magic Mount 执行器 | R:code:src/mount/magic_mount/exec.rs,code:src/mount/model/mod.rs | A:- | S:-
+
+===/<repository>/src/mount/===
+mod.rs[AB4T]: F:聚合挂载模型、Magic、OverlayFS、暂存和 VFS 后端模块 | R:code:src/mount/model/mod.rs,code:src/mount/vfs/mod.rs | A:- | S:-
+
+===/<repository>/src/mount/model/===
+id.rs[DS6M]: F:在构造和反序列化时验证模块标识，为配置、扫描与计划提供类型化键 | R:code:src/framework/config/mod.rs,code:src/framework/scan/mod.rs | A:ModuleId,TryFrom,FromStr | S:首位为 ASCII 字母，序列化继续使用普通字符串
+layout.rs[DD7S]: F:保存分区根、目录身份、子挂载与诊断，校验模块相对路径并映射为目标 | R:code:src/framework/scan/partitions/mod.rs,code:src/framework/plan/mod.rs | A:PartitionLayout,PartitionIdentity,PartitionDiagnostic,OperationDiagnostic | S:带诊断的分区仍参与逻辑分区识别，不能绕过错误回落到 system。可见挂载点只表示边界
+mod.rs[CB5T]: F:集中导出模块标识、布局诊断、挂载模式、计划和共享节点类型 | R:code:src/mount/model/layout.rs,code:src/mount/model/tree.rs,code:src/mount/model/plan.rs | A:ModuleId,PartitionLayout,MountTree,Mode,MountPlan | S:-
+mode.rs[DC5T]: F:定义按模块或路径选择的挂载后端及忽略模式，提供小写字符串对应关系 | R:code:src/framework/config/mod.rs,code:src/framework/plan/mod.rs | A:Mode,as_str | S:默认模式是 Overlay
+plan.rs[DD6T]: F:承载共享树、目录与文件级 Overlay 输入、各后端模块清单、分区布局及诊断 | R:code:src/framework/plan/mod.rs,code:src/mount/model/tree.rs | A:MountPlan,OverlayOperation | S:目录下层按模块标识排序，文件源按父目录归组供执行器构建浅层
+tree.rs[DB8L]: F:汇集实际目标的多层模块来源，提供按后端查询节点、结构目录与子树贡献的方法 | R:code:src/framework/plan/mod.rs,code:src/framework/scan/mod.rs,code:src/mount/magic_mount/exec.rs | A:MountTree,MountNode,MountSource,StructuralSource,NodeFileType | S:结构目录可借用其他模块的目录元数据，借用不会改变内容的后端归属。目标自身与整棵子树的模块统计分别计算
+
+===/<repository>/src/mount/overlayfs/===
+exec.rs[AB8L]: F:执行根 OverlayFS 挂载，按挂载表重建子挂载，向事务报告成功目标及中间层，提供递归绑定和暂存清理 | R:code:src/mount/overlayfs/utils.rs,code:src/mount/overlayfs/layers.rs,code:src/platform/sys/mountinfo.rs,code:src/platform/ksu.rs,code:src/framework/boot/mod.rs | A:mount_overlay,mount_overlayfs,bind_mount,cleanup_staging_mount,MountEffect,MAX_LAYERS | S:含原始底层超过 64 层时反复合并末尾 63 层并立即回插。覆盖前切到原目录，以相对路径保留对子树的访问。根挂载失败向上传递，子层叠加失败尝试递归绑定原树，仍失败则记录跳过。清理须再次确认已脱挂
+layers.rs[AB8L]: F:从挂载计划划分直接目录与浅层来源，规范目录元数据，按目标构造并挂载各层，汇总挂载数和活动路径 | R:code:src/mount/model/plan.rs,code:src/mount/overlayfs/staging.rs,code:src/mount/overlayfs/exec.rs,code:src/platform/sys/fs.rs,code:src/framework/boot/mod.rs | A:resolve_overlay_directory_target,normalize_direct_overlay_layer_metadata,build_overlay_execution_plan,mount_layers,prepare_shallow_destination,overlay_mount_source | S:缺失目录上移到最近的已存在非根目录，保留相对后缀。合并目录继承最上层属性，各直接层根与浅层结构目录须复制原目标元数据，避免污染 SELinux 标签。忽略卸载的分区使用固定来源 overlay
+mod.rs[RB4T]: F:组织 OverlayFS 执行、分层、暂存和系统调用模块，限定平台与可见范围 | R:code:src/mount/overlayfs/exec.rs,code:src/mount/overlayfs/layers.rs,code:src/mount/overlayfs/staging.rs,code:src/mount/overlayfs/utils.rs | A:exec,layers,staging,utils | S:仅 Linux 和 Android 编入 staging 与 utils
+staging.rs[DB7M]: F:将共享挂载树中的 Overlay 来源按模块物化为只读源的副本，统计文件与字节数，并为浅层挂载复制已准备的节点 | R:code:src/mount/model/tree.rs,code:src/platform/sys/fs.rs,code:src/mount/overlayfs/layers.rs | A:stage_overlay_tree,copy_prepared_entry,CopyTreeStats | S:目录型 .remove 要创建 0:0 字符设备，替换目录写入 opaque 扩展属性。所有子项落盘后逆序恢复目录元数据
+utils.rs[IB7M]: F:探测 OverlayFS 配置，封装 fsopen 到 move_mount 的挂载过程及 ext4 镜像的 loop 设备挂接和显式分离 | R:code:src/mount/overlayfs/exec.rs,code:src/mount/storage/ext4.rs,code:src/mount/storage/mod.rs,code:src/platform/sys/fs.rs | A:is_overlay_supported,fsopen_mount,mount_ext4,Ext4LoopMount::detach | S:upperdir 与 workdir 成对设置。loop 开启 autoclear，挂载失败时就地分离，成功后移交句柄。忙碌重试限三次，首次退避 50 毫秒
+
+===/<repository>/src/mount/storage/===
+ext4.rs[RP7L]: F:按暂存副本的逻辑大小与 inode 需求估算容量，创建稀疏无日志 ext4 镜像，用系统工具格式化、校验并在首次挂载失败后修复重试 | R:code:src/mount/storage/mod.rs,code:src/mount/overlayfs/utils.rs,code:src/platform/sys/mount.rs,code:src/platform/sys/process.rs | A:SizeCounter,planned_image_size,setup_ext4_image | S:重复来源与硬链接均逐份计入。镜像最小 64 MiB，按 4 MiB 对齐。1 KiB 块超过 32 组时改用 4 KiB 块，规避旧版 e2fsck 崩溃
+mod.rs[RR8M]: F:管理 Overlay 暂存文件系统的选择、挂载和释放，按配置和扩展属性支持选择 tmpfs 或 ext4，维护传播属性和 KernelSU 登记 | R:code:src/mount/storage/ext4.rs,code:src/mount/overlayfs/utils.rs,code:src/platform/sys/mount.rs,code:src/platform/sys/fs.rs,code:src/platform/ksu.rs,code:src/framework/boot/mod.rs | A:StorageMode,StorageHandle,setup,setup_with_sources,teardown,cleanup_artifacts | S:初始化仅清理同名旧镜像。tmpfs 挂载后若属性探测失败，必须先卸载并确认挂载点空闲才能切换。释放时确认已脱挂再撤销登记和分离 loop。清理镜像遇 EBUSY 仅告警
+
+===/<repository>/src/mount/vfs/===
+backend.rs[IB8M]: F:绑定 hybridmount 或 NoMount 的 keyring 通道，协商 hm1 与 NoMount 20 至 24 的规则格式，封装规则增删、UID 隔离与分页查询 | R:code:src/mount/vfs/protocol.rs,code:src/mount/vfs/sys.rs,code:src/mount/vfs/doctor.rs,code:src/mount/vfs/control.rs,code:src/mount/vfs/lkm.rs | A:VfsKernel,KeyringKernel,open_active,select_provider,rule_format,negotiate_format | S:NoMount 版本按首个空白分隔字段匹配，24 仅用 64 KiB GET_VERSION 探测多页，须回显完整版本，失败保留单页。写请求可能已部分生效。open_active 按诊断选通道，select_provider 专供 HM 装载分支
+backend_tests.rs[TB5S]: F:模拟 HM 提供方的已有响应、静默、外部冲突与装载失败，核验装载次数、版本拒绝、页长检查及魔数不匹配诊断 | R:code:src/mount/vfs/backend.rs,code:src/mount/vfs/protocol.rs | A:- | S:完整单页请求进入真实传输，测试预期宿主返回 I/O 错误
+boot_guard.rs[RR8L]: F:持久化 VFS 变更和模块装载的中断标记，根据当前构建与候选对象判定是否阻止重试，提供诊断、过期清理和显式解除接口 | R:code:src/mount/vfs/lkm.rs,code:src/framework/boot/mod.rs,code:src/platform/sys/fs.rs,code:src/cli/vfs/mod.rs,code:src/defs.rs | A:VfsBootGuard,arm_for_mutation,inspect,prepare_lkm_guard,lkm_attempt_payload,clear_guards | S:身份使用包版本与文件大小、秒级修改时间，启动 ID 仅供诊断。规则标记独占创建并同步文件与父目录，正常析构即清除。同构建装载记录缺少对象身份或仍命中任一候选时阻止整轮重试，已替换对象可放行
+boot_guard_tests.rs[TR5M]: F:用临时文件验证中断标记的独占创建、析构清除、身份解析、同版本重建与旧标记处理，覆盖内核对象替换、缺失身份和诊断判词 | R:code:src/mount/vfs/boot_guard.rs | A:- | S:只有路径的旧模块标记可清除，具备当前构建身份却缺对象字段的标记仍须阻止重试
+control.rs[AB8M]: F:通过可注入传输协商运行时协议，查询或修改规则与隔离 UID，逐项回读并汇总写入错误、回读错误和确认状态 | R:code:src/mount/vfs/backend.rs,code:src/mount/vfs/protocol.rs,code:src/mount/vfs/sys.rs,code:src/cli/vfs/mod.rs | A:Transport,Controller,Mutation,MutationReport,ClearScope,VerifiedItem | S:先编码全部页面再写，首个失败终止余下写入，仍核对全部目标，重复添加路径以最后一次为准。删除验证可忽略纯派生父目录。即使回读符合预期，写入出错仍须报告失败
+control_tests.rs[TB6L]: F:用排队响应记录请求顺序与字节布局，验证多页协商回退、UID 范围、opaque 目录、幂等增删、分页、清空及部分失败报告 | R:code:src/mount/vfs/control.rs,code:src/mount/vfs/protocol.rs,code:src/mount/vfs/backend.rs | A:- | S:多页探测失败后，后续超长记录须在第一条写入前被拒绝。删除后仍有 opaque 目录须判为未确认，派生空父目录可保留
+doctor.rs[IO7M]: F:结合模块表、sysfs 和只读版本探测选择 VFS 通道，诊断提供方存在形式、协议支持、安装需求及规则与 UID 表状态 | R:code:src/mount/vfs/guard.rs,code:src/mount/vfs/backend.rs,code:src/mount/vfs/lkm.rs,code:src/mount/vfs/sys.rs | A:VfsDoctorReport,active_channel,report,responds_now,has_unrecognized_provider,ensure_provider_absent | S:双提供方并存或外部探测异常会阻止通道选择。任一表读取失败时报告中两表均为空，保留版本并独立记录列举错误
+doctor_tests.rs[TO5M]: F:验证模块名首字段精确匹配、内建与外载分类、静默提供方的装载保护、报告序列化及 NoMount 23 和 24 构建后缀识别 | R:code:src/mount/vfs/doctor.rs,code:src/mount/vfs/backend.rs | A:- | S:无模块表记录时，明确的协议版本拒绝仍足以判为存在未知提供方
+exec.rs[AB8S]: F:将挂载计划转换为可回滚的 VFS 规则批次和统计，依序注入规则与去重 UID，按严格策略处理写入失败与回读缺失 | R:code:src/mount/model/plan.rs,code:src/mount/vfs/rule.rs,code:src/mount/vfs/protocol.rs,code:src/mount/vfs/backend.rs,code:src/framework/boot/mod.rs | A:VfsApplied,plan_rules,apply_rules,apply_rules_with_policy_diagnosed,missing_rules,evaluate_readback | S:写入并非原子操作。策略层在失败时按整批路径定向删除规则，清理失败即使非严格模式也返回错误。启动回读仅比较无范围记录的虚拟路径，不校验真实路径或标志
+exec_tests.rs[TB5M]: F:以记录调用的模拟内核核验规则规划顺序、白化计数、隔离 UID 去重、回滚所需记录及严格和降级模式的失败处理 | R:code:src/mount/vfs/exec.rs,code:src/mount/vfs/backend.rs,code:src/mount/vfs/protocol.rs | A:- | S:两种策略下均须先删除失败批次的规则。回读中多出的无关路径不计为缺失
+guard.rs[IR7T]: F:为启动与显式装载探测已有 NoMount，依次查看模块表、sysfs 和 keyring 响应，区分存在、缺席与探测故障 | R:code:src/mount/vfs/backend.rs,code:src/mount/vfs/doctor.rs,code:src/mount/vfs/lkm.rs,code:src/framework/boot/mod.rs | A:ForeignNomountProbe,ForeignNomountProbe::blocked,detect_foreign_nomount | S:无法读取 /proc/modules 或创建探测通道时禁止加载 HM。模块表无记录且版本请求无响应视为缺席，任意成功的版本响应均算存在
+lkm.rs[IR8M]: F:按架构、覆盖路径和内核版本选取随包 VFS 模块，检查已有提供方和启动保护，逐项加载并用协议响应验证，向显式调用保留错误 | R:code:src/mount/vfs/lkm_target.rs,code:src/mount/vfs/guard.rs,code:src/mount/vfs/boot_guard.rs,code:src/mount/vfs/doctor.rs,code:src/platform/sys/lkm.rs,code:src/mount/vfs/backend.rs | A:load_hm_vfs,load_explicit,HYBRID_MOUNT_VFS_LKM_PATH | S:架构检查先于路径覆盖。显式装载遇已有 NoMount 时验证活动通道。搜索前统一检查中断标记，每次尝试单独落盘。失败仅尝试卸载可加载的 HM，并在继续前重新确认提供方缺席。启动入口记录错误后交由调用方复探
+lkm_packages.rs[FV5T]: F:列出八个随包 hybridmount 模块的内核主次版本、Android 分支和文件名映射，覆盖 Android 12 的 5.10 至 Android 17 的 6.18 | R:code:src/mount/vfs/lkm_target.rs,code:.github/workflows/kernel-module.yml | A:TARGETS | S:同内核线没有精确分支命中时按表中顺序回退，调整行序会改变首选文件
+lkm_target.rs[KH6S]: F:从内核发行字符串和可选 Android 分支提示选择预编译模块，生成同一内核线的候选序列，并用测试核对 DDK 构建矩阵 | R:code:src/platform/kernel.rs,code:src/mount/vfs/lkm_packages.rs,code:src/mount/vfs/lkm.rs,code:.github/workflows/kernel-module.yml | A:select_lkm_filename,lkm_candidates | S:发行字符串中的 GKI 标签优先于提示。无匹配分支时仍保留主次版本相同的目标，实际候选列表不以用户空间 Android 版本过滤
+mod.rs[AW7M]: F:组织 VFS 用户态模块，为启动规划和界面提供可用性判断，协调加载前后探测并决定严格模式下的启动失败条件 | R:code:src/framework/boot/mod.rs,code:src/mount/vfs/doctor.rs,code:src/mount/vfs/lkm.rs,code:src/mount/vfs/guard.rs | A:available,ensure_loaded_for_plan,ensure_loaded_for_plan_with_guard,unavailable_is_fatal | S:规划会把不可用的 VFS 规则改为忽略，须预先判定。无规则请求时也可尝试加载以发现能力。仅实际请求且启用严格模式时不可用才致命
+protocol.rs[IN8L]: F:实现 hm1 与 NoMount 的小端报文编解码，按协商格式打包规则增删和 UID 范围，校验状态与消费偏移，解析版本、规则及隔离表并驱动分页 | R:code:module/vfs/src/hybridmount.h,code:src/mount/vfs/backend.rs,code:src/mount/vfs/rule.rs,code:src/mount/vfs/control.rs,code:src/mount/vfs/sys.rs | A:RuleFormat,UidScope,build_add_rule_payloads_for,build_del_rule_payloads_for,parse_list_for,paginate | S:24 多页上限 64 KiB，单路径仍须短于 4096 字节。无后端的 opaque 要补虚拟目录位，无排除的全范围可回读成全局 UID 0。删除即使返回 ENOENT 也须消费完整批次。列表游标按原值传回，最大 u32 表示末页且须保留当页数据
+protocol_tests.rs[TN6L]: F:对照内核头验证魔数、版本、命令号与紧凑结构，测试批次拆分、响应越界、错误偏移、游标终止及 NoMount 各版 UID 和路径边界 | R:code:src/mount/vfs/protocol.rs,code:module/vfs/src/hybridmount.h,code:src/mount/vfs/backend.rs | A:- | S:跨语言对照直接读取头文件文本，依赖宏和枚举字面形式。多页往返覆盖 4095 字节路径，增删都须拒绝 4096 字节路径
+rule.rs[DB7S]: F:遍历共享挂载树，按模块来源生成 VFS 的文件与符号链接注入、白化及不透明目录规则，保留所属模块和目标路径 | R:code:src/mount/model/tree.rs,code:src/mount/vfs/exec.rs,code:src/mount/vfs/protocol.rs | A:VfsAction,VfsRule,build_vfs_rules | S:同路径非目录取最后一个 VFS 来源。普通目录仅作结构，.replace 子树中的中间目录也须继承所属模块并发出 opaque 规则，保证深层文件可达
+rule_tests.rs[TB5S]: F:构造混合挂载树验证文件与符号链接的注入顺序、白化转换、同目标覆盖、普通目录跳过和替换子树内的逐级目录规则 | R:code:src/mount/vfs/rule.rs,code:src/mount/model/tree.rs | A:- | S:替换目录测试仅显式插入根和深层文件，要求自动补齐中间目录并保留根模块身份
+sys.rs[IN8M]: F:为 HM 与 NoMount 提供页对齐映射和同步 add_key 传输，按请求长度选择原生指针或扩展描述符，其他平台返回不支持 | R:code:src/mount/vfs/backend.rs,code:src/mount/vfs/protocol.rs | A:KeyringChannel,PageBuffer,add_key,LINUX_ECANCELED | S:按实际请求长度选择描述符，复用大映射的 4096 字节请求仍传原生宽度指针。扩展布局固定为 64 位地址、32 位长度与 32 位零保留字段。ECANCELED 表示已投递，执行结果须查载荷状态
+
+===/<repository>/src/platform/===
+kernel.rs[CH5T]: F:从 Android 属性值与内核发行字符串提取系统主版本、GKI 分支和内核主次版本，提供带超时的设备版本查询 | R:code:src/platform/sys/process.rs,code:src/mount/vfs/lkm_target.rs | A:device_android_major,parse_android_major,android_major_from_kernel_release,kernel_major_minor | S:内核分支取首个 android 标记后的首段数字。设备属性单独查询，依次尝试绝对路径和 PATH 中的 getprop
+ksu.rs[IB7S]: F:探测 KernelSU 活动状态，管理 try-umount 路径排队、提交、撤销及跨进程释放，提供已提交路径快照和 ext4 sysfs 驱动接口 | R:code:src/platform/ksu_driver.rs,code:src/platform/ksu_umount.rs,code:src/mount/storage/mod.rs,code:src/mount/overlayfs/layers.rs | A:init,send_unmountable,commit_unmount_list,withdraw_unmountable,clear_unmount_list,release_unmounts | S:登记仅排队，提交时才写内核。已有项不计入本进程所有权，回滚仅逐条删除自有项，撤销失败保留记录供重试
+ksu_driver.rs[II7S]: F:发现并持有 KernelSU 驱动描述符，串行执行信息查询、KPM 状态探测、try-umount 管理及 ext4 sysfs 操作所需的 ioctl | R:code:src/platform/ksu.rs,code:src/platform/ksu_protocol.rs,code:src/platform/ksu_umount.rs | A:info,kpm_enabled,manage_umount,nuke_ext4_sysfs | S:继承描述符优先选择 su 会话并复制为执行时关闭的自有句柄，保留原句柄所有权。仅成功打开后才缓存，发现失败允许下次重试
+ksu_driver_tests.rs[TI4T]: F:用模拟描述符目录与真实文件描述符验证 KernelSU 会话优先级、复制所有权、发现重试、缓存复用和 ioctl 编码 | R:code:src/platform/ksu_driver.rs,code:src/platform/ksu_protocol.rs,code:src/test_support.rs | A:- | S:-
+ksu_protocol.rs[II7M]: F:定义 KernelSU ioctl 请求与 C 布局，封装驱动信息兼容探测、KPM 状态查询及挂载路径参数校验 | R:code:src/platform/ksu_driver.rs,code:src/platform/ksu_umount.rs | A:GetInfo,get_info_with,kpm_with,mount_path,nuke_with | S:旧驱动可能仅写部分字段，现代探测失败须清零后重试。KPM 查询失败返回未知。路径限 1 至 255 字节，32 位平台仍须对齐到 8 字节
+ksu_umount.rs[DR7M]: F:管理 KernelSU 尝试卸载列表的待提交路径和已取得所有权的路径，支持撤回、回滚和跨进程释放 | R:code:src/platform/ksu.rs,code:src/platform/ksu_protocol.rs,code:src/platform/ksu_driver.rs | A:UmountCommand,Registrations,release | S:已存在的注册归其他写入者。撤销只用模式 2 逐项删除，模式 0 会清空全局列表。删除失败须保留所有权以便重试
+mod.rs[CG6M]: F:汇集平台适配模块，提供目录创建、SELinux 标签读写、路径边界匹配和挂载源选择 | R:code:src/defs.rs,code:src/platform/ksu.rs,code:src/platform/sys/fs.rs | A:ensure_dir_exists,lgetfilecon,getfilecon,lsetfilecon,lsetfilecon_best_effort,is_same_or_below | S:仅 getfilecon 跟随末级链接。写入失败仅在显式选择宽松接口时降为警告。分区匹配需按路径段区分 system 与 system_ext
+namespace.rs[RB7T]: F:按设备号和 inode 辨认挂载命名空间，按需切入 PID 1 的空间，并读取本次内核启动标识 | R:code:src/framework/boot/mod.rs,code:src/framework/runtime/device.rs,code:src/framework/runtime/hot.rs | A:namespace_at,enter_init_namespace,boot_id | S:切换针对当前线程，依赖单线程调用，实际切换后才将工作目录重置为根。挂载 ID 与所有权仅在同一启动周期有效
+
+===/<repository>/src/platform/sys/===
+faults.rs[TQ5M]: F:为挂载、卸载、状态保存和暂存清理等失败分支提供一次性故障开关，支持延迟触发 Overlay 失败 | R:code:src/platform/sys/mount.rs,code:src/platform/sys/mountinfo.rs,code:src/platform/ksu.rs | A:test_lock,reset,enable_overlay_mount_failure_after,fake_magic_mount_ops | S:故障开关跨线程共享，测试需串行访问并重置。Linux 的模拟 Magic 操作只对当前线程生效，守卫析构时关闭
+fs.rs[RD8L]: F:提供文件持久化与残留清理、特殊节点重建、元数据复制及内核配置和 tmpfs 扩展属性支持检测 | R:code:src/platform/mod.rs,code:src/mount/overlayfs/layers.rs,code:src/framework/boot/custom.rs | A:atomic_write,cleanup_stale_atomic_temp_files,clone_entry_metadata,clone_directory_metadata,check_kernel_config,is_overlay_xattr_supported | S:Unix 同目录独占创建临时文件，改名后父目录同步失败仍报错，此时新内容已可见。普通条目允许元数据复制失败，覆盖层根目录必须跟随源链接并完整复制属主、权限及 SELinux 标签
+lkm.rs[IR8L]: F:为 VFS 与 ext4 暂存模块提供预编译文件选择、加载器调度、失败诊断、卸载与持久化启动保护 | R:code:src/platform/kernel.rs,code:src/platform/sys/process.rs,code:src/platform/sys/fs.rs,code:src/mount/vfs/lkm.rs,code:src/platform/sys/nuke.rs | A:select_bundled_lkm_path,INSMOD_CANDIDATES,load_with_candidates,describe_attempts,unload,LoadAttemptGuard | S:原生管理器优先于兼容加载器。加载成败由调用方的效果探测决定，退出码可能与结果相反。守卫独占创建并同步目录，正常返回含失败都会尝试清除，残留标记阻止自动重试
+lkm_compat.rs[IH7S]: F:在内置加载子命令中校验 AArch64 模块及参数，组织内存镜像适配、系统调用与内核诊断读取 | R:code:src/cli/mod.rs,code:src/platform/sys/lkm_image.rs,code:src/platform/sys/lkm.rs | A:load | S:镜像上限 64 MiB，拼接参数上限 4095 字节。符号读取的临时设置在插入前恢复，诊断从本次尝试前的日志末尾开始读取
+lkm_image.rs[KH7M]: F:解析小端 AArch64 可重定位 ELF，核对节表边界，在内存中处理未定义符号、模块版本元数据及有限重试 | R:code:src/platform/sys/lkm_compat.rs,code:src/platform/sys/lkm_image_tests.rs | A:ModuleImage,resolve_symbols,patch_vermagic,requested_vermagic,load_with_vermagic_retry | S:模糊地址留给内核处理。仅格式拒绝且诊断同时匹配模块名和本次版本时允许重试一次，保留原始包文件和其他元数据
+lkm_image_tests.rs[TH5M]: F:使用随包模块验证镜像解析、异常节表、超大符号表、地址歧义、版本诊断匹配、重试边界与模块身份保留 | R:code:src/platform/sys/lkm_image.rs | A:- | S:编译时嵌入 Android 13 的 5.15 样本，运行时还逐个解析两套目录的模块并核对清单行数
+mod.rs[RG4T]: F:组织文件系统、子进程、挂载、内核模块、故障注入及事务辅助模块的编译边界 | R:code:src/platform/mod.rs,code:src/platform/sys/lkm_compat.rs,code:src/platform/sys/lkm_image.rs | A:fs,mount,mountinfo,process,temp,transaction | S:镜像解析在测试构建也可用，实际加载和挂载限 Linux 与 Android
+mount.rs[IR7M]: F:执行挂载点检查、子树卸载回滚、暂存 tmpfs 挂载、私有传播设置和限时 ext4 镜像修复 | R:code:src/platform/sys/mountinfo.rs,code:src/platform/sys/process.rs,code:src/framework/boot/mod.rs,code:src/platform/sys/faults.rs | A:is_mounted,is_mounted_best_effort,rollback_mount_target,mount_tmpfs,normalize_propagation,repair_image | S:回滚从最深后代开始，忽略已消失的挂载，普通卸载其余错误转惰性卸载。最终快照由流水线验证。镜像修复仅接受退出码 0 至 3
+mountinfo.rs[RD8M]: F:提取挂载点、设备、父子标识与传播状态，构造快照供精确查询、子树回滚和挂载诊断 | R:code:src/platform/sys/faults.rs,code:src/platform/sys/mount.rs,code:src/framework/boot/mod.rs,code:src/platform/sys/nuke.rs | A:MountEntry,mount_entries,mount_entry_at,MountSnapshot,deepest_first_order,describe_path_mount | S:按调用线程 TID 读取，切换命名空间后进程组长视图可能不同。内核路径转义只解码一次。后代列表按路径去重并排除根，子树校验须包含根及同一路径上的全部叠挂 ID
+nuke.rs[IH6M]: F:为 ext4 暂存挂载选择 KernelSU 或配套内核模块处理设备节点可见性，并提供只读三态查询 | R:code:src/platform/ksu.rs,code:src/platform/sys/lkm.rs,code:src/platform/sys/mountinfo.rs,code:src/platform/kernel.rs,code:src/defs.rs | A:nuke_ext4_sysfs,concealment_status | S:KernelSU 激活时仅使用其接口。处理失败只记警告，避免回滚可用挂载。查询时若挂载缺失或无法枚举父目录则结果未知
+process.rs[RR7L]: F:按参数和退出策略运行子进程，并发读取输出，提供有界首尾缓冲、超时控制及结构化错误 | R:code:src/platform/sys/lkm.rs,code:src/platform/sys/mount.rs,code:src/platform/sys/process_tests.rs,code:src/errors.rs | A:CommandSpec,run_command,CommandOutcome,ProcessErrorKind,OutputCapture,ExitPolicy | S:达到容量后仍需排空管道。执行超时只回收直接子进程，后代可能持有管道，每个流另设等待期限。调试输出隐藏环境值，命令参数仍可见
+process_tests.rs[TR4S]: F:用平台命令和模拟通道验证输出截断计数、非 UTF-8 渲染、环境值脱敏、退出策略及执行和读取两类超时 | R:code:src/platform/sys/process.rs | A:- | S:-
+temp.rs[RP6M]: F:依次尝试在 /mnt、/mnt/rw、/tmp 创建私有随机暂存目录，管理会话保留和递归清理 | R:code:src/framework/boot/mod.rs,code:src/framework/boot/custom.rs,code:src/platform/sys/transaction.rs | A:RuntimeTempDir,create_random_dir,keep,cleanup_unconditional | S:Unix 独占创建权限为 0700 的目录，重名最多尝试 32 次。回滚清理覆盖保留状态，已删除与主动保留在析构时须区分
+transaction.rs[RR8M]: F:为挂载副作用登记一次性清理动作，支持提交时选择保留资源、显式回滚与析构兜底，汇总各项失败 | R:code:src/framework/boot/mod.rs,code:src/framework/boot/custom.rs,code:src/framework/runtime/hook_vfs.rs | A:MountTransaction,register,register_retainable,register_rollback_only,commit,rollback | S:提交逆序执行普通清理，仅回滚动作和要求保留的资源先延后。任一清理失败就执行所有延后动作。显式回滚与未完成事务的析构均逆序处理全部动作，单项错误不打断后续清理
+
+===/<repository>/webui/src/ui/wear/components/===
+CapabilityStatus.vue[DU4T]: F:设备能力尚未取得时显示检查进度，失败时提供重新读取状态的入口 | R:code:webui/src/lib/stores/sysStore.ts | A:- | S:-
+LoadFailurePage.vue[DU4T]: F:在穿戴页面显示加载失败原因和可选详情，通过边缘按钮请求重试 | R:code:webui/src/ui/wear/components/WearPage.vue | A:retry | S:-
+ManagerIcon.vue[DU3T]: F:按类型化图标名渲染 SVG 路径，为返回图标附加方向样式 | R:code:webui/src/ui/wear/icons.ts | A:name | S:-
+ManagerRow.vue[DU4T]: F:按可操作性选择按钮或状态卡，统一图标、文字、详细信息和色调 | R:code:webui/src/ui/wear/components/ManagerIcon.vue | A:actionable,icon,detail | S:-
+ManagerText.vue[DU4T]: F:测量文字在限定行数内的溢出距离并调整滚动时长，响应尺寸和减少动态效果偏好 | R:code:webui/src/ui/wear/wear.css | A:text,lines | S:-
+ModuleIdentity.vue[DU4T]: F:在列表及详情显示模块标识、版本、挂载状态与黑名单或后端标签 | R:code:webui/src/lib/mountDiagnostics.ts,code:webui/src/ui/wear/navigation.ts | A:module,detail | S:黑名单标签优先，设备不支持 VFS 时隐藏相应模式标签
+WearPage.vue[DU5T]: F:提供穿戴页面标题、普通或虚拟列表、边缘插槽及加载时的交互禁用与进度提示 | R:code:webui/src/ui/wear/pages/ModulesPage.vue,code:webui/src/ui/wear/wear.css | A:items,itemKey,loading,edge | S:只有同时提供条目与键函数时才走虚拟列表
+
+===/<repository>/webui/src/ui/wear/pages/===
+AddPathPage.vue[AU5S]: F:编辑路径和挂载模式，清除换行及前导斜杠，拒绝空路径并将结果写入规则草稿 | R:code:webui/src/ui/wear/navigation.ts,code:webui/src/ui/wear/pages/RulesPage.vue | A:screen | S:返回前记住录入值，持久化由模块详情页执行
+ChoicePage.vue[DU4T]: F:按传入选项展示单选列表，调用匹配项回调并保存所选值后返回 | R:code:webui/src/ui/wear/navigation.ts | A:screen | S:-
+ConfigPage.vue[AU5M]: F:编辑全局挂载模式、暂存、卸载开关和模块目录，提供语言选择、保存与确认重置 | R:code:webui/src/lib/stores/configStore.ts,code:webui/src/lib/stores/sysStore.ts,code:webui/src/ui/wear/navigation.ts | A:- | S:缺少安装能力时禁用模式选择，目录输入去除换行且只接受非空值
+ContributorsPage.vue[AU4T]: F:加载贡献者列表并打开个人链接，处理头像失败和整页重试 | R:code:webui/src/lib/contributors.ts,code:webui/src/lib/api.ts | A:- | S:-
+DetailScreen.vue[AU5T]: F:按穿戴路由选择状态、模块、规则、搜索、选择及信息详情组件 | R:code:webui/src/ui/wear/navigation.ts,code:webui/src/ui/wear/pages/ModulesPage.vue | A:screen | S:搜索结果复用模块列表
+FilterPage.vue[DU4T]: F:展示全部、活跃及按挂载模式筛选的选项并与共享搜索条件联动 | R:code:webui/src/lib/moduleFilter.ts,code:webui/src/ui/wear/navigation.ts | A:screen | S:-
+InfoPage.vue[AU4T]: F:展示穿戴端项目信息，打开仓库与社群链接并导航至贡献者和安装状态 | R:code:webui/src/lib/constants.ts,code:webui/src/ui/wear/navigation.ts | A:- | S:-
+InstallStatusPage.vue[DU4T]: F:呈现安装兼容性、二进制、文件系统、VFS 类型及 ext4 辅助功能状态 | R:code:webui/src/lib/stores/sysStore.ts | A:- | S:未知能力显示未验证
+ModuleDetails.vue[AU6S]: F:展示单模块诊断与热操作，编辑继承或指定模式和路径规则并保存草稿 | R:code:webui/src/lib/stores/moduleStore.ts,code:webui/src/lib/useRuntimeModule.ts,code:webui/src/ui/wear/pages/RulesPage.vue | A:screen | S:继承默认模式保存为 null，热操作资格由运行时状态决定，未取得设备能力时禁止进入规则选择
+ModulesPage.vue[AU6M]: F:复用虚拟列表显示模块和搜索结果，协调筛选、刷新、错误清除和详情草稿 | R:code:webui/src/lib/stores/runtimeStore.ts,code:webui/src/lib/stores/moduleStore.ts,code:webui/src/lib/moduleFilter.ts | A:screen | S:逐模块比较草稿与前次保存值，只有未编辑的草稿才随加载结果更新。搜索结果沿用调用方打开模块的逻辑
+PathPage.vue[DU4T]: F:为选定路径切换规则草稿中的挂载模式，支持移除该项后返回 | R:code:webui/src/ui/wear/navigation.ts,code:webui/src/ui/wear/pages/RulesPage.vue | A:screen | S:-
+RulesPage.vue[AU4T]: F:展示规则草稿的路径和模式，打开单路径编辑或新增页面 | R:code:webui/src/ui/wear/pages/PathPage.vue,code:webui/src/ui/wear/pages/AddPathPage.vue | A:screen | S:新增路径表单初始选中 Overlay
+SearchPage.vue[AU5S]: F:提交模块查询与筛选条件，管理搜索历史选择、侧滑和长按删除交互 | R:code:webui/src/ui/wear/searchHistory.ts,code:webui/src/ui/wear/navigation.ts | A:screen | S:从结果页发起时更新已共享的查询再返回，首次查询则替换当前路由，保留边缘返回手势
+StatusDetails.vue[AU5S]: F:按详情分区展示系统状态、去重分组的挂载目标及错误，并提供确认后清除启动守卫的入口 | R:code:webui/src/lib/statusMounts.ts,code:webui/src/lib/stores/sysStore.ts,code:webui/src/ui/wear/navigation.ts | A:screen | S:只在有可清除守卫时显示清理操作
+StatusPage.vue[EU5M]: F:穿戴端状态首页并行刷新系统、启动保护、模块和配置，汇总挂载健康度与各模式统计，提供详情导航及重启确认 | R:code:webui/src/lib/statusMounts.ts,code:webui/src/lib/stores/sysStore.ts,code:webui/src/lib/stores/moduleStore.ts,code:webui/src/ui/wear/navigation.ts | A:- | S:仅首次状态加载失败时整页重试；安装异常优先于未就绪，错误列表非空才可点击状态卡查看错误
