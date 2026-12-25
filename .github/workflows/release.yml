@@ -344,4 +344,3 @@ jobs:
           topic_id: "6"
           is-release: ${{ startsWith(github.ref, 'refs/tags/') }}
           path: packages/*.zip
-          tags: metamodule

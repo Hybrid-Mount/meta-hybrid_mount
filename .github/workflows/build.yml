@@ -205,4 +205,3 @@ jobs:
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
           topic_id: "37"
           path: packages/*.zip
-          tags: metamodule
