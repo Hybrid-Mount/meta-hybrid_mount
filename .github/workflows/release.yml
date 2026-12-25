@@ -15,21 +15,16 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # lints.yml sets this workflow-wide, and Swatinem/rust-cache folds every matching environment
-  # variable into its cache key (the default env-vars list matches the CARGO prefix). Without it
-  # this workflow computes a different toolchain hash than lints.yml, so it could never restore
-  # the rust-lints cache below — the only Rust cache the default branch ever publishes.
+  # Match the toolchain hash used by build.yml and lints.yml.
   CARGO_TERM_COLOR: always
 
 jobs:
-  notify-tool:
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/notify-tool.yml
-
   build:
-    name: Build package
+    name: Build ${{ matrix.target }} packages
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [arm64, armv7, x86-64, riscv64, universal]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -56,30 +51,12 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Cache Rust dependencies
-        # Restored before anything compiles, so `Resolve the release tag` and the four-architecture
-        # `cargo xtask build --release` below reuse a previous run's artifacts instead of building
-        # the whole release profile from scratch.
-        #
-        # `shared-key` replaces the automatic job-based key, and `build` is build.yml's job id. That
-        # workflow now also runs on `main`, and a tag run may only restore caches created on its own
-        # ref or on the default branch — so its entry is the one cache a release can actually see.
-        # lints.yml's `rust-lints` cache cannot serve this job: it only ever holds `cargo check` and
-        # clippy artifacts, and release-profile codegen cannot be derived from check metadata.
-        #
-        # The key folds in the environment, so build.yml, lints.yml and this workflow must all keep
-        # `CARGO_TERM_COLOR: always`; a divergence silently turns every restore into a miss. It also
-        # normalises every workspace `package.version` to 0.0.0 before hashing, so the version `sed`
-        # applied later in this job does not change the key.
-        #
-        # Restore-only: the action's save step returns before both the cleanup and the save unless
-        # `save-if` is exactly "true". A tag ref is immutable and belongs to a single release, so an
-        # entry written here could only ever be read by a rerun of that same run, while it costs
-        # ~300 MB of the shared 10 GB cache budget every dev build competes for. The three
-        # tag-scoped entries already in the repository are exactly that: written once, never
-        # restored. Removing `save-if` is all it takes to make tag reruns warm again.
+        # Restore the target cache warmed by build.yml on main. The release-only
+        # universal job reuses arm64 and the separate riscv64 sysroot below.
+        # Keep tag runs restore-only to avoid caching artifacts under a single-use ref.
         uses: Swatinem/rust-cache@v2
         with:
-          shared-key: build
+          shared-key: build-${{ matrix.target == 'universal' && 'arm64' || matrix.target }}
           cache-all-crates: true
           save-if: "false"
 
@@ -108,6 +85,7 @@ jobs:
             pnpm-${{ runner.os }}-
 
       - name: Resolve Rust toolchain identity
+        if: matrix.target == 'riscv64' || matrix.target == 'universal'
         id: rust-toolchain
         # Mirrors build.yml. `rust-toolchain.toml` pins the `nightly` channel rather than a date, so
         # the compiler the CI image carries can change with no repository change at all — and the
@@ -117,6 +95,7 @@ jobs:
           echo "id=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - name: Restore the riscv64 sysroot
+        if: matrix.target == 'riscv64' || matrix.target == 'universal'
         # The same key build.yml writes on `main`, and restore-only. riscv64 has no prebuilt std, so
         # without this the release compiles `core`, `std`, `alloc`, `panic_abort` and
         # `compiler_builtins` from source on every tag (58 s in run 36726042842, against 12-14 s for
@@ -165,26 +144,23 @@ jobs:
           grep -q "^version = \"$RELEASE_VERSION\"$" Cargo.toml
           echo "building package version $RELEASE_VERSION from tag $RELEASE_TAG"
 
-      - name: Build release package
+      - name: Build compatible release packages
         run: |
           set -euo pipefail
           rm -rf output
-          cargo xtask build --release
-
-          python3 .github/scripts/package_artifacts.py output
-          mkdir -p /tmp/release-packages
-          cp output/*.zip /tmp/release-packages/
+          cargo xtask build --release -t ${{ matrix.target }}
+          python3 .github/scripts/package_artifacts.py output --target ${{ matrix.target }}
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v7
         with:
-          name: package
-          path: /tmp/release-packages/*.zip
+          name: package-${{ matrix.target }}
+          path: output/*.zip
           compression-level: 0
           if-no-files-found: error
 
   release:
-    needs: [build, notify-tool]
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -199,10 +175,11 @@ jobs:
       run:
         shell: bash
     env:
-      # Resolved once by the build job, from the tag, by the same code that versions the package.
+      # Each matrix entry resolves the same version from the release tag.
       RELEASE_VERSION: ${{ needs.build.outputs.version }}
       VERSION_CODE: ${{ needs.build.outputs.version_code }}
       PRERELEASE: ${{ needs.build.outputs.prerelease }}
+      TELEGRAM_CONFIGURED: ${{ secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
 
     steps:
       - name: Checkout Code
@@ -214,34 +191,25 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Cache Rust dependencies
-        # update-json still uses the host xtask cache; notifications use a prebuilt binary.
+        # update-json uses the host xtask cache.
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: rust-lints
           cache-all-crates: true
           save-if: "false"
 
-      - name: Download prebuilt notification tool
-        uses: actions/download-artifact@v8
-        with:
-          artifact-ids: ${{ needs.notify-tool.outputs.artifact-id }}
-          run-id: ${{ needs.notify-tool.outputs.run-id }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/notify-tool
-          merge-multiple: true
-
-      - name: Download package artifact
+      - name: Download release packages
         uses: actions/download-artifact@v8
         with:
           path: packages
-          pattern: package
+          pattern: package-*
           merge-multiple: true
 
-      - name: Resolve package path
+      - name: Verify all packages and resolve universal update assets
         id: paths
         run: |
           set -euo pipefail
-          python3 .github/scripts/package_artifacts.py packages --github-output "$GITHUB_OUTPUT"
+          python3 .github/scripts/package_artifacts.py packages --target all --github-output "$GITHUB_OUTPUT"
 
       - name: Generate changelog
         id: git-cliff
@@ -254,10 +222,10 @@ jobs:
           OUTPUT: /tmp/changelog.md
           GITHUB_REPO: ${{ github.repository }}
 
-      - name: Precheck release package
+      - name: Precheck universal release package
         # The official action normally renames assets. Use it only for validation;
         # Match its normalized hybrid_mount-<code>-<version>.zip and the original
-        # normal release asset, while excluding Wear from previous-version lookup.
+        # normal release asset, while excluding Wear and splits from previous-version lookup.
         uses: KernelSU-Modules/tools/actions/module-release@ca1187c92135b3c31e48d37e008d61153120a08b
         if: startsWith(github.ref, 'refs/tags/')
         with:
@@ -266,7 +234,7 @@ jobs:
           asset-pattern: "*ount-*-*.zip"
           dry-run: true
 
-      - name: Precheck Wear release package
+      - name: Precheck universal Wear release package
         uses: KernelSU-Modules/tools/actions/module-release@ca1187c92135b3c31e48d37e008d61153120a08b
         if: startsWith(github.ref, 'refs/tags/')
         with:
@@ -282,9 +250,7 @@ jobs:
         with:
           draft: true
           prerelease: ${{ env.PRERELEASE }}
-          files: |
-            ${{ steps.paths.outputs.normal_path }}
-            ${{ steps.paths.outputs.wear_path }}
+          files: packages/*.zip
           body_path: /tmp/changelog.md
           fail_on_unmatched_files: true
           overwrite_files: false
@@ -294,10 +260,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         env:
           RELEASE_ID: ${{ steps.release-draft.outputs.id }}
-          ZIP_NAME: ${{ steps.paths.outputs.normal_name }}
-          ZIP_SHA256: ${{ steps.paths.outputs.normal_sha256 }}
-          WEAR_ZIP_NAME: ${{ steps.paths.outputs.wear_name }}
-          WEAR_ZIP_SHA256: ${{ steps.paths.outputs.wear_sha256 }}
+          EXPECTED_ASSETS: ${{ steps.paths.outputs.assets }}
         with:
           script: |
             const { owner, repo } = context.repo;
@@ -305,10 +268,8 @@ jobs:
             const { data: draft } = await github.rest.repos.getRelease({ owner, repo, release_id });
             const assets = await github.paginate(github.rest.repos.listReleaseAssets, { owner, repo, release_id });
             const { validateReleaseAssets } = require('./.github/scripts/release-assets.cjs');
-            validateReleaseAssets(draft, assets, context.ref.replace('refs/tags/', ''), [
-              { name: process.env.ZIP_NAME, sha256: process.env.ZIP_SHA256 },
-              { name: process.env.WEAR_ZIP_NAME, sha256: process.env.WEAR_ZIP_SHA256 },
-            ]);
+            const expected = JSON.parse(process.env.EXPECTED_ASSETS);
+            validateReleaseAssets(draft, assets, context.ref.replace('refs/tags/', ''), expected);
             await github.rest.repos.updateRelease({ owner, repo, release_id, draft: false });
             // GitHub can briefly lag when exposing immutable after publication.
             let published;
@@ -374,20 +335,12 @@ jobs:
             git push origin dev
           fi
 
-      - name: Notify Telegram
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          set -euo pipefail
-          (cd "$RUNNER_TEMP/notify-tool" && sha256sum -c SHA256SUMS)
-          chmod +x "$RUNNER_TEMP/notify-tool/hybrid-mount-notify"
-          NOTIFY_DIR="/tmp/hybrid-mount-release-notify"
-          rm -rf "$NOTIFY_DIR"
-          mkdir -p "$NOTIFY_DIR"
-          python3 .github/scripts/package_artifacts.py packages
-          cp "${{ steps.paths.outputs.normal_path }}" "${{ steps.paths.outputs.wear_path }}" "$NOTIFY_DIR/"
-          "$RUNNER_TEMP/notify-tool/hybrid-mount-notify" \
-            --output "$NOTIFY_DIR" \
-            --label "丰收 (Harvest) - ${{ github.ref_name }}" \
-            --topic-id 6
+      - name: Upload release packages to Telegram
+        if: env.TELEGRAM_CONFIGURED == 'true'
+        uses: Tools-cx-app/telegram-upload-bot@v0.3.0
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic_id: "6"
+          is-release: ${{ startsWith(github.ref, 'refs/tags/') }}
+          path: packages/*.zip

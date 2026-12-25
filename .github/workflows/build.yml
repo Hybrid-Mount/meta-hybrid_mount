@@ -20,10 +20,7 @@ on:
       - "module/**"
       - "webui/**"
       - "xtask/**"
-      - "tools/notify/**"
       - ".github/workflows/build.yml"
-      - ".github/workflows/notify-tool.yml"
-      - ".github/scripts/notify*"
       - ".github/scripts/package_artifacts.py"
   pull_request:
     branches: ["dev"]
@@ -34,17 +31,9 @@ on:
       - "module/**"
       - "webui/**"
       - "xtask/**"
-      - "tools/notify/**"
       - ".github/workflows/build.yml"
-      - ".github/workflows/notify-tool.yml"
-      - ".github/scripts/notify*"
       - ".github/scripts/package_artifacts.py"
   workflow_dispatch:
-    inputs:
-      notify_only:
-        description: "仅准备通知工具，不构建模块或发送通知"
-        type: boolean
-        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -63,33 +52,12 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  notify-tool:
-    if: github.event_name != 'pull_request'
-    uses: ./.github/workflows/notify-tool.yml
-
-  verify-notify:
-    if: github.event_name == 'workflow_dispatch' && inputs.notify_only
-    needs: notify-tool
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          artifact-ids: ${{ needs.notify-tool.outputs.artifact-id }}
-          run-id: ${{ needs.notify-tool.outputs.run-id }}
-          github-token: ${{ github.token }}
-          path: notify-tool
-          merge-multiple: true
-      - name: Verify the downloaded notifier without sending messages
-        working-directory: notify-tool
-        run: |
-          sha256sum -c SHA256SUMS
-          chmod +x hybrid-mount-notify
-          env -u TELEGRAM_BOT_TOKEN -u TELEGRAM_CHAT_ID ./hybrid-mount-notify --label smoke-test --topic-id 37
-
   build:
-    needs: notify-tool
-    if: ${{ !cancelled() && !inputs.notify_only && (needs.notify-tool.result == 'success' || needs.notify-tool.result == 'skipped') }}
-    name: Build package
+    name: Build ${{ matrix.target }} packages
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [arm64, armv7, x86-64, riscv64]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
@@ -114,6 +82,7 @@ jobs:
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
+          shared-key: build-${{ matrix.target }}
           cache-all-crates: true
           cache-on-failure: true
           # Pull requests can restore from the base branch but must not write: with a 10 GB
@@ -143,6 +112,7 @@ jobs:
             pnpm-${{ runner.os }}-
 
       - name: Resolve Rust toolchain identity
+        if: matrix.target == 'riscv64'
         id: rust-toolchain
         # `rust-toolchain.toml` pins the `nightly` channel, not a date, so the compiler this image
         # happens to carry can change without any file in the repository changing. The riscv64
@@ -155,6 +125,7 @@ jobs:
           echo "id=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - name: Restore the riscv64 sysroot
+        if: matrix.target == 'riscv64'
         id: riscv64-sysroot
         # riscv64 has no prebuilt std — rust-toolchain.toml pulls in rust-src for exactly that
         # reason — so every build compiles `compiler_builtins`, `core`, `std`, `alloc` and
@@ -174,14 +145,12 @@ jobs:
           restore-keys: |
             riscv64-sysroot-${{ runner.os }}-${{ steps.rust-toolchain.outputs.id }}-
 
-      - name: Build normal and Wear packages
-        id: packages
+      - name: Build compatible packages
         run: |
           set -euo pipefail
           rm -rf output
-          cargo xtask build --ci
-
-          python3 .github/scripts/package_artifacts.py output --github-output "$GITHUB_OUTPUT"
+          cargo xtask build --ci -t ${{ matrix.target }}
+          python3 .github/scripts/package_artifacts.py output --target ${{ matrix.target }}
 
       - name: Save the riscv64 sysroot
         # Saved from an ordinary step rather than from a post step on purpose: this has to run
@@ -189,47 +158,50 @@ jobs:
         # `continue-on-error` keeps a cache reservation race (two runs saving the same key) from
         # turning a good build red, and pull requests never write, exactly as above. The key guard
         # covers a failed restore: it leaves no resolved key to save under.
-        if: github.event_name != 'pull_request' && steps.riscv64-sysroot.outputs.cache-primary-key != ''
+        if: matrix.target == 'riscv64' && github.event_name != 'pull_request' && steps.riscv64-sysroot.outputs.cache-primary-key != ''
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: target/riscv64-linux-android
           key: ${{ steps.riscv64-sysroot.outputs.cache-primary-key }}
 
-      - name: Upload package artifact
+      - name: Upload target packages
         uses: actions/upload-artifact@v7
         with:
-          name: Hybrid-Mount-packages-${{ github.sha }}
+          name: split-${{ matrix.target }}
           path: output/*.zip
           compression-level: 0
           if-no-files-found: error
 
-      - name: Download prebuilt notification tool
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
-        uses: actions/download-artifact@v8
+  collect:
+    needs: build
+    env:
+      TELEGRAM_CONFIGURED: ${{ secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          artifact-ids: ${{ needs.notify-tool.outputs.artifact-id }}
-          run-id: ${{ needs.notify-tool.outputs.run-id }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/notify-tool
+          pattern: split-*
+          path: packages
           merge-multiple: true
 
-      - name: Notify Telegram
-        # dev builds announce themselves; a `main` run exists only to warm the release cache, and a
-        # "Daily Tilling - main" message on the same channel would just be noise.
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          set -euo pipefail
-          (cd "$RUNNER_TEMP/notify-tool" && sha256sum -c SHA256SUMS)
-          chmod +x "$RUNNER_TEMP/notify-tool/hybrid-mount-notify"
-          rm -rf notify-output
-          mkdir notify-output
-          python3 .github/scripts/package_artifacts.py output
-          cp "${{ steps.packages.outputs.normal_path }}" "${{ steps.packages.outputs.wear_path }}" notify-output/
-          "$RUNNER_TEMP/notify-tool/hybrid-mount-notify" \
-            --output notify-output \
-            --label "日常耕作 🌱 (Daily Tilling) - ${{ github.ref_name }}" \
-            --topic-id 37
+      - name: Verify all architecture packages
+        run: python3 .github/scripts/package_artifacts.py packages --target split
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Hybrid-Mount-packages-${{ github.sha }}
+          path: packages/*.zip
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload CI packages to Telegram
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main' && env.TELEGRAM_CONFIGURED == 'true'
+        uses: Tools-cx-app/telegram-upload-bot@v0.3.0
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          topic_id: "37"
+          path: packages/*.zip

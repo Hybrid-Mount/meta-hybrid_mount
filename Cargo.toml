@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 [workspace]
-members = ["xtask", "tools/notify"]
+members = ["xtask"]
 resolver = "2"
 
 [workspace.lints.clippy]
@@ -47,8 +47,8 @@ rustix = { version = "1.1.6", features = ["fs", "mount", "thread"] }
 libc = "0.2"
 
 [profile.release]
-# The four Android binaries are ~75% of the release zip, and they are the only copy
-# of this code that leaves the repository, so they ship without the ELF symbol table.
+# The four Android binaries account for ~75% of the normal universal ZIP.
+# Strip their ELF symbol tables in every release package.
 # What it costs: 4.7 MiB across the four binaries, and about 0.7 MiB once the
 # release zip deflates them. The conservative `debuginfo` setting would recover
 # only 98 KiB of that, because these binaries carry no DWARF at all — the symbol

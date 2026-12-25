@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Build and release automation: WebUI build with MODULE_ID injection, Rust cross-compilation,
-//! module.prop generation, zip packaging, update.json and Telegram notifications.
+//! module.prop generation, zip packaging and update.json.
 
 #[path = "../../src/mount/vfs/lkm_packages.rs"]
 mod lkm_packages;
@@ -44,10 +44,8 @@ impl Flavor {
         }
     }
 
-    fn archs(self) -> impl Iterator<Item = &'static AndroidArch> {
-        ANDROID_ARCHS.iter().filter(move |arch| {
-            self == Self::Normal || matches!(arch.suffix, "arm64" | "armv7" | "x86_64")
-        })
+    fn supports(self, target: Target) -> bool {
+        self == Self::Normal || target != Target::Riscv64
     }
 
     fn update_file(self) -> &'static str {
@@ -55,6 +53,46 @@ impl Flavor {
             Self::Normal => "update.json",
             Self::Wear => "update-wear.json",
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum Target {
+    Arm64,
+    Armv7,
+    #[value(name = "x86-64", alias = "x86_64")]
+    X86_64,
+    Riscv64,
+    Universal,
+}
+
+impl Target {
+    fn suffix(self) -> &'static str {
+        match self {
+            Self::Arm64 => "arm64",
+            Self::Armv7 => "armv7",
+            Self::X86_64 => "x86_64",
+            Self::Riscv64 => "riscv64",
+            Self::Universal => "universal",
+        }
+    }
+
+    fn flavors(self, requested: Option<Flavor>) -> Result<Vec<Flavor>> {
+        let flavors: Vec<_> = [Flavor::Normal, Flavor::Wear]
+            .into_iter()
+            .filter(|flavor| requested.is_none_or(|f| f == *flavor) && flavor.supports(self))
+            .collect();
+        if flavors.is_empty() {
+            bail!("Wear does not support {}", self.suffix());
+        }
+        Ok(flavors)
+    }
+
+    fn archs(self, flavors: &[Flavor]) -> impl Iterator<Item = &'static AndroidArch> {
+        ANDROID_ARCHS.iter().filter(move |arch| {
+            (self == Self::Universal || self == arch.target)
+                && flavors.iter().any(|flavor| flavor.supports(arch.target))
+        })
     }
 }
 
@@ -75,18 +113,12 @@ enum Commands {
         /// CI mode, equivalent to release
         #[arg(long)]
         ci: bool,
-        /// Build only this flavor; by default build both packages
+        /// Build only this flavor; by default build every compatible flavor
         #[arg(long, value_enum)]
         flavor: Option<Flavor>,
-    },
-    /// Sends the output directory zip to Telegram (topic 6 = release, 37 = dev)
-    Notify {
-        #[arg(long, default_value = "output")]
-        output: PathBuf,
-        #[arg(long)]
-        label: String,
-        #[arg(long)]
-        topic_id: Option<i64>,
+        /// Package a single architecture or all architectures supported by the flavor
+        #[arg(short, long, value_enum, default_value = "universal")]
+        target: Target,
     },
     /// Prints the version facts of a release tag as `key=value` lines
     ///
@@ -119,17 +151,8 @@ fn main() -> Result<()> {
             release,
             ci,
             flavor,
-        } => {
-            for selected in flavor.map_or_else(|| vec![Flavor::Normal, Flavor::Wear], |f| vec![f]) {
-                build(release || ci, selected)?;
-            }
-            Ok(())
-        }
-        Commands::Notify {
-            output,
-            label,
-            topic_id,
-        } => notify(&output, &label, topic_id),
+            target,
+        } => build(release || ci, flavor, target),
         Commands::ReleaseVersion { tag } => print_release_version(&tag),
         Commands::UpdateJson {
             version,
@@ -404,14 +427,10 @@ fn remove_file_if_exists(path: &Path) -> Result<()> {
     }
 }
 
-fn build_webui(flavor: Flavor) -> Result<()> {
-    let root = workspace_root()?;
-    let webui = root.join("webui");
-
-    run_command("pnpm", &["install", "--frozen-lockfile"], &webui)?;
+fn build_webui(webui: &Path, flavor: Flavor) -> Result<()> {
     let status = Command::new(if cfg!(windows) { "pnpm.cmd" } else { "pnpm" })
         .args(["run", "build"])
-        .current_dir(&webui)
+        .current_dir(webui)
         .env("MODULE_ID", MODULE_ID)
         .env("WEBUI_FLAVOR", flavor.slug())
         .status()
@@ -425,7 +444,7 @@ fn build_webui(flavor: Flavor) -> Result<()> {
 struct AndroidArch {
     ndk_abi: &'static str,
     rust_target: &'static str,
-    suffix: &'static str,
+    target: Target,
     /// The NDK's clang wrapper prefix, before the API level is appended.
     clang_prefix: &'static str,
     /// The API level the NDK ships this architecture's toolchain for.
@@ -435,7 +454,7 @@ struct AndroidArch {
     cargo_ndk: bool,
 }
 
-/// The supported architectures: cargo-ndk ABI, Rust target, in-zip filename suffix, NDK
+/// The supported architectures: cargo-ndk ABI, Rust target, package target, NDK
 /// clang prefix, NDK API level, and whether cargo-ndk builds it.
 ///
 /// riscv64 is a Tier 3 Rust target: rustup ships no prebuilt `std` for it and cargo-ndk
@@ -445,7 +464,7 @@ const ANDROID_ARCHS: &[AndroidArch] = &[
     AndroidArch {
         ndk_abi: "arm64-v8a",
         rust_target: "aarch64-linux-android",
-        suffix: "arm64",
+        target: Target::Arm64,
         clang_prefix: "aarch64-linux-android",
         api_level: "26",
         cargo_ndk: true,
@@ -453,7 +472,7 @@ const ANDROID_ARCHS: &[AndroidArch] = &[
     AndroidArch {
         ndk_abi: "armeabi-v7a",
         rust_target: "armv7-linux-androideabi",
-        suffix: "armv7",
+        target: Target::Armv7,
         clang_prefix: "armv7a-linux-androideabi",
         api_level: "26",
         cargo_ndk: true,
@@ -461,7 +480,7 @@ const ANDROID_ARCHS: &[AndroidArch] = &[
     AndroidArch {
         ndk_abi: "x86_64",
         rust_target: "x86_64-linux-android",
-        suffix: "x86_64",
+        target: Target::X86_64,
         clang_prefix: "x86_64-linux-android",
         api_level: "26",
         cargo_ndk: true,
@@ -469,35 +488,23 @@ const ANDROID_ARCHS: &[AndroidArch] = &[
     AndroidArch {
         ndk_abi: "riscv64",
         rust_target: "riscv64-linux-android",
-        suffix: "riscv64",
+        target: Target::Riscv64,
         clang_prefix: "riscv64-linux-android",
         api_level: "35",
         cargo_ndk: false,
     },
 ];
 
-/// The architectures cargo-ndk builds in one multitarget invocation.
-fn cargo_ndk_archs(flavor: Flavor) -> impl Iterator<Item = &'static AndroidArch> {
-    flavor.archs().filter(|arch| arch.cargo_ndk)
-}
-
-/// The architectures the NDK is driven for directly, because cargo-ndk has no ABI for them.
-fn direct_ndk_archs(flavor: Flavor) -> impl Iterator<Item = &'static AndroidArch> {
-    flavor.archs().filter(|arch| !arch.cargo_ndk)
-}
-
-fn rustup_target_args(flavor: Flavor) -> Vec<&'static str> {
+fn rustup_target_args(archs: &[&AndroidArch]) -> Vec<&'static str> {
     let mut args = vec!["target", "add"];
-    // riscv64 is Tier 3 with no downloadable `std`, so it is left out here; its
-    // standard library comes from `-Z build-std` against the rust-src component.
-    args.extend(cargo_ndk_archs(flavor).map(|arch| arch.rust_target));
+    args.extend(archs.iter().map(|arch| arch.rust_target));
     args.extend(["--toolchain", "nightly"]);
     args
 }
 
-fn cargo_ndk_args(release: bool, flavor: Flavor) -> Vec<&'static str> {
+fn cargo_ndk_args(release: bool, archs: &[&AndroidArch]) -> Vec<&'static str> {
     let mut args = vec!["+nightly", "ndk"];
-    for arch in cargo_ndk_archs(flavor) {
+    for arch in archs {
         args.extend(["-t", arch.ndk_abi]);
     }
     args.extend(["--platform", "26", "build", "--bin", "hybrid-mount"]);
@@ -562,32 +569,19 @@ fn compile_through_ndk(root: &Path, release: bool, arch: &AndroidArch) -> Result
     Ok(())
 }
 
-fn compile_binaries(release: bool, flavor: Flavor) -> Result<Vec<(String, PathBuf)>> {
-    let root = workspace_root()?;
-    let profile = if release { "release" } else { "debug" };
-    run_command("rustup", &rustup_target_args(flavor), &root)?;
-    run_command("cargo", &cargo_ndk_args(release, flavor), &root)?;
-    for arch in direct_ndk_archs(flavor) {
-        compile_through_ndk(&root, release, arch)?;
+fn compile_binaries(root: &Path, release: bool, target: Target, flavors: &[Flavor]) -> Result<()> {
+    let (ndk, direct): (Vec<_>, Vec<_>) = target.archs(flavors).partition(|arch| arch.cargo_ndk);
+    if !ndk.is_empty() {
+        run_command("rustup", &rustup_target_args(&ndk), root)?;
+        run_command("cargo", &cargo_ndk_args(release, &ndk), root)?;
     }
-
-    let mut binaries = Vec::new();
-    for arch in flavor.archs() {
-        let binary = root
-            .join("target")
-            .join(arch.rust_target)
-            .join(profile)
-            .join("hybrid-mount");
-        if !binary.exists() {
-            bail!("binary not found at {}", binary.display());
-        }
-        binaries.push((arch.suffix.to_string(), binary));
+    for arch in direct {
+        compile_through_ndk(root, release, arch)?;
     }
-
-    Ok(binaries)
+    Ok(())
 }
 
-fn render_module_prop(version: &str, version_code: u64, flavor: Flavor) -> String {
+fn render_module_prop(version: &str, version_code: u64, flavor: Flavor, target: Target) -> String {
     let name = if flavor == Flavor::Wear {
         "Hybrid Mount Wear"
     } else {
@@ -603,15 +597,19 @@ fn render_module_prop(version: &str, version_code: u64, flavor: Flavor) -> Strin
          description={MODULE_DESCRIPTION}\n\
          updateJson={update_url}\n\
          packageFlavor={}\n\
+         packageTarget={}\n\
          metamodule=1\n",
-        flavor.slug()
+        flavor.slug(),
+        target.suffix()
     )
 }
 
-fn stage_module(root: &Path, flavor: Flavor, binaries: &[(String, PathBuf)]) -> Result<PathBuf> {
-    let stage = root.join("output").join(format!("stage-{}", flavor.slug()));
+fn stage_module(root: &Path, flavor: Flavor, target: Target, profile: &str) -> Result<PathBuf> {
+    let stage = root
+        .join("output")
+        .join(format!("stage-{}-{}", flavor.slug(), target.suffix()));
     remove_dir_if_exists(&stage)?;
-    fs::create_dir_all(stage.join("binaries"))?;
+    fs::create_dir_all(&stage)?;
 
     fs_extra::dir::copy(
         root.join("module"),
@@ -632,23 +630,45 @@ fn stage_module(root: &Path, flavor: Flavor, binaries: &[(String, PathBuf)]) -> 
     remove_dir_if_exists(&stage.join("binaries"))?;
     fs::create_dir_all(stage.join("binaries"))?;
 
-    // The kernel sources ship with the package so installs stay GPL-complete, and so do
-    // the prebuilt modules. A working tree that was built in place must not carry its
-    // Kbuild output into the release, so that is stripped from both source trees.
-    prune_kernel_build_output(&stage.join("vfs").join("src"))?;
-    prune_kernel_build_output(&stage.join("lkm").join("src"))?;
+    // Both sets of prebuilts are aarch64-only. Keep sources and licenses on every target.
+    for subtree in ["vfs", "lkm"] {
+        prune_kernel_build_output(&stage.join(subtree).join("src"))?;
+        if !matches!(target, Target::Arm64 | Target::Universal) {
+            remove_dir_if_exists(&stage.join(subtree).join("binaries"))?;
+        }
+    }
 
-    for (suffix, binary) in binaries {
+    for arch in target.archs(&[flavor]) {
+        let binary = root
+            .join("target")
+            .join(arch.rust_target)
+            .join(profile)
+            .join("hybrid-mount");
         let staged_binary = stage
             .join("binaries")
-            .join(format!("hybrid-mount-{suffix}"));
-        fs::copy(binary, &staged_binary)?;
+            .join(format!("hybrid-mount-{}", arch.target.suffix()));
+        fs::copy(&binary, &staged_binary)
+            .with_context(|| format!("failed to stage {}", binary.display()))?;
     }
 
     Ok(stage)
 }
 
-fn build(release: bool, flavor: Flavor) -> Result<()> {
+fn zip_name(version: &str, commit_count: &str, flavor: Flavor, target: Target) -> String {
+    // Reserve the historical Hybrid-Mount- prefix for the catalog and its version checks.
+    let suffix = match (flavor, target) {
+        (Flavor::Normal, Target::Universal) => "",
+        (Flavor::Normal, _) => "_Normal",
+        (Flavor::Wear, _) => "_Wear",
+    };
+    format!(
+        "Hybrid-Mount{suffix}-{version}-{commit_count}-{}.zip",
+        target.suffix()
+    )
+}
+
+fn build(release: bool, flavor: Option<Flavor>, target: Target) -> Result<()> {
+    let flavors = target.flavors(flavor)?;
     let root = workspace_root()?;
     vfs_package::verify(&root)?;
     let version = package_version()?;
@@ -659,50 +679,21 @@ fn build(release: bool, flavor: Flavor) -> Result<()> {
     let version_code = version_code(&parsed)?;
     let commit_count = git_commit_count()?;
 
-    build_webui(flavor)?;
-    let binaries = compile_binaries(release, flavor)?;
+    let profile = if release { "release" } else { "debug" };
+    compile_binaries(&root, release, target, &flavors)?;
+    let webui = root.join("webui");
+    run_command("pnpm", &["install", "--frozen-lockfile"], &webui)?;
+    for flavor in flavors {
+        build_webui(&webui, flavor)?;
+        let stage = stage_module(&root, flavor, target, profile)?;
+        let prop = render_module_prop(&version, version_code, flavor, target);
+        fs::write(stage.join("module.prop"), prop)?;
 
-    let stage = stage_module(&root, flavor, &binaries)?;
-
-    let prop = render_module_prop(&version, version_code, flavor);
-    fs::write(stage.join("module.prop"), prop)?;
-
-    let output_dir = root.join("output");
-    fs::create_dir_all(&output_dir)?;
-    let suffix = if flavor == Flavor::Wear { "_Wear" } else { "" };
-    let zip_name = format!("Hybrid-Mount{suffix}-{version}-{commit_count}.zip");
-    let zip_path = output_dir.join(&zip_name);
-    remove_file_if_exists(&zip_path)?;
-
-    zip_create_from_directory_with_options(&zip_path, &stage, |_| FileOptions::default())?;
-
-    println!("created {}", zip_path.display());
-    Ok(())
-}
-
-fn notify(output: &Path, label: &str, topic_id: Option<i64>) -> Result<()> {
-    if !["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]
-        .iter()
-        .all(|name| env::var(name).is_ok_and(|value| !value.trim().is_empty()))
-    {
-        println!("Telegram secrets not configured, skipping notification.");
-        return Ok(());
-    }
-    let binary = env::var_os("HYBRID_MOUNT_NOTIFY").unwrap_or_else(|| "hybrid-mount-notify".into());
-    let mut command = Command::new(binary);
-    command
-        .arg("--output")
-        .arg(output)
-        .arg("--label")
-        .arg(label);
-    if let Some(topic_id) = topic_id {
-        command.arg("--topic-id").arg(topic_id.to_string());
-    }
-    let status = command
-        .status()
-        .context("install the prebuilt hybrid-mount-notify or set HYBRID_MOUNT_NOTIFY")?;
-    if !status.success() {
-        bail!("notification helper failed: {status}");
+        let zip_path = root
+            .join("output")
+            .join(zip_name(&version, &commit_count, flavor, target));
+        zip_create_from_directory_with_options(&zip_path, &stage, |_| FileOptions::default())?;
+        println!("created {}", zip_path.display());
     }
     Ok(())
 }
@@ -734,20 +725,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn build_targets_select_only_compatible_architectures_and_flavors() {
+        for (value, target) in [
+            ("arm64", Target::Arm64),
+            ("armv7", Target::Armv7),
+            ("x86-64", Target::X86_64),
+            ("x86_64", Target::X86_64),
+            ("riscv64", Target::Riscv64),
+        ] {
+            let cli = Cli::try_parse_from(["xtask", "build", "-t", value]).unwrap();
+            let Commands::Build { target: parsed, .. } = cli.command else {
+                panic!("expected build")
+            };
+            assert_eq!(parsed, target);
+            let flavors = target.flavors(None).unwrap();
+            let archs: Vec<_> = target.archs(&flavors).map(|a| a.target).collect();
+            assert_eq!(archs, [target]);
+            if target == Target::Riscv64 {
+                assert_eq!(flavors, [Flavor::Normal]);
+                assert!(target.flavors(Some(Flavor::Wear)).is_err());
+            } else {
+                assert_eq!(flavors, [Flavor::Normal, Flavor::Wear]);
+            }
+        }
+        assert!(Cli::try_parse_from(["xtask", "build", "--target", "x86"]).is_err());
+    }
+
+    #[test]
     fn wear_build_has_arm_and_x86_64_targets_and_its_own_update_channel() {
-        let args = cargo_ndk_args(true, Flavor::Wear);
+        let archs: Vec<_> = Target::Universal.archs(&[Flavor::Wear]).collect();
+        let args = cargo_ndk_args(true, &archs);
         assert!(args.contains(&"arm64-v8a"));
         assert!(args.contains(&"armeabi-v7a"));
         assert!(args.contains(&"x86_64"));
         assert!(!args.contains(&"riscv64"));
-        assert_eq!(Flavor::Wear.archs().count(), 3);
-        let prop = render_module_prop("6.2.6", 602006999, Flavor::Wear);
+        assert_eq!(archs.len(), 3);
+        let prop = render_module_prop("6.2.6", 602006999, Flavor::Wear, Target::X86_64);
         assert!(prop.contains("id=hybrid_mount\n"));
         assert!(prop.contains("name=Hybrid Mount Wear\n"));
         assert!(prop.contains("/update-wear.json\n"));
         assert!(prop.contains("packageFlavor=wear\n"));
+        assert!(prop.contains("packageTarget=x86_64\n"));
         assert!(
-            !render_module_prop("6.2.6", 602006999, Flavor::Normal).contains("update-wear.json")
+            !render_module_prop("6.2.6", 602006999, Flavor::Normal, Target::Universal)
+                .contains("update-wear.json")
         );
     }
 
@@ -767,16 +788,23 @@ mod tests {
             fs::create_dir_all(&frontend).expect("frontend");
             fs::write(frontend.join("index.html"), flavor.slug()).expect("entry");
         }
-        let binary = root.path().join("arm");
-        fs::write(&binary, b"arm fixture").expect("binary");
-        let x86_binary = root.path().join("x86");
-        fs::write(&x86_binary, b"x86 fixture").expect("x86 binary");
-        let stage = stage_module(
-            root.path(),
-            Flavor::Wear,
-            &[("arm64".into(), binary), ("x86_64".into(), x86_binary)],
-        )
-        .expect("stage");
+        for arch in ANDROID_ARCHS {
+            let dir = root
+                .path()
+                .join("target")
+                .join(arch.rust_target)
+                .join("release");
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("hybrid-mount"), arch.target.suffix()).unwrap();
+        }
+        for subtree in ["vfs", "lkm"] {
+            let dir = root.path().join("module").join(subtree);
+            fs::create_dir_all(dir.join("binaries")).unwrap();
+            fs::write(dir.join("binaries/module.ko"), b"arm64").unwrap();
+            fs::create_dir_all(dir.join("src")).unwrap();
+            fs::write(dir.join("src/LICENSE"), b"license").unwrap();
+        }
+        let stage = stage_module(root.path(), Flavor::Wear, Target::X86_64, "release").unwrap();
         assert_eq!(
             fs::read_to_string(stage.join("webroot/index.html")).expect("entry"),
             "wear"
@@ -784,9 +812,18 @@ mod tests {
         assert!(!stage.join("webroot/phone.js").exists());
         assert_eq!(
             fs::read(stage.join("binaries/hybrid-mount-x86_64")).expect("x86 binary"),
-            b"x86 fixture"
+            b"x86_64"
         );
-        assert!(stage.join("binaries/hybrid-mount-arm64").is_file());
+        assert_eq!(fs::read_dir(stage.join("binaries")).unwrap().count(), 1);
+        let universal =
+            stage_module(root.path(), Flavor::Wear, Target::Universal, "release").unwrap();
+        assert_eq!(fs::read_dir(universal.join("binaries")).unwrap().count(), 3);
+        assert!(!universal.join("binaries/hybrid-mount-riscv64").exists());
+        for subtree in ["vfs", "lkm"] {
+            assert!(stage.join(subtree).join("src/LICENSE").is_file());
+            assert!(!stage.join(subtree).join("binaries").exists());
+            assert!(universal.join(subtree).join("binaries/module.ko").is_file());
+        }
     }
 
     #[test]
@@ -939,8 +976,13 @@ mod tests {
 
     #[test]
     fn android_build_uses_one_multitarget_cargo_ndk_invocation() {
+        let flavors = Target::Universal.flavors(None).unwrap();
+        let archs: Vec<_> = Target::Universal
+            .archs(&flavors)
+            .filter(|arch| arch.cargo_ndk)
+            .collect();
         assert_eq!(
-            rustup_target_args(Flavor::Normal),
+            rustup_target_args(&archs),
             [
                 "target",
                 "add",
@@ -952,7 +994,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            cargo_ndk_args(true, Flavor::Normal),
+            cargo_ndk_args(true, &archs),
             [
                 "+nightly",
                 "ndk",
@@ -979,11 +1021,14 @@ mod tests {
             .find(|arch| arch.rust_target == "riscv64-linux-android")
             .expect("riscv64 must be a supported architecture");
         assert!(!riscv.cargo_ndk);
-        assert_eq!(riscv.suffix, "riscv64");
+        assert_eq!(riscv.target.suffix(), "riscv64");
         assert_eq!(riscv.api_level, "35");
         assert_eq!(riscv.clang_prefix, "riscv64-linux-android");
-        assert!(!rustup_target_args(Flavor::Normal).contains(&"riscv64-linux-android"));
-        assert!(!cargo_ndk_args(false, Flavor::Normal).contains(&"riscv64"));
+        assert!(
+            Target::Riscv64
+                .archs(&[Flavor::Normal])
+                .all(|arch| !arch.cargo_ndk)
+        );
     }
 
     #[test]

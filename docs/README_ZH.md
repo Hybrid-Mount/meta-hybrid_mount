@@ -6,7 +6,7 @@ Hybrid Mount 是 KernelSU 和 APatch 的挂载元模块。启动时，它扫描�
 
 ## 安装
 
-阅读[使用须知](../USAGE_NOTICE.md)，从 [GitHub Releases](https://github.com/Hybrid-Mount/meta-hybrid_mount/releases) 下载 ZIP，在 KernelSU 或 APatch 管理器中安装。首次安装用音量键选择默认后端，升级会保留已有配置。
+阅读[使用须知](../USAGE_NOTICE.md)，从 [GitHub Releases](https://github.com/Hybrid-Mount/meta-hybrid_mount/releases) 下载与设备架构匹配的 ZIP。架构不确定时选 `universal` 通用包，Wear OS 设备选带 `_Wear` 的包。在 KernelSU 或 APatch 管理器中安装，首次安装用音量键选择默认后端，升级会保留已有配置。
 
 ## 配置
 

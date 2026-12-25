@@ -232,7 +232,7 @@ and verify SELinux enforcing file access before release.
 
 ## Packaging
 
-- xtask ships `module/vfs/src`, `module/vfs/binaries` and `setup.sh` in the release
-  ZIP, and strips any Kbuild output a local build left in the working tree.
+- xtask ships `module/vfs/src` and `setup.sh` in every ZIP and strips local Kbuild
+  output. Only arm64 and universal ZIPs include `module/vfs/binaries`.
 - `customize.sh` keeps the sources on every platform and drops `vfs/binaries` where
   the prebuilt modules cannot load.

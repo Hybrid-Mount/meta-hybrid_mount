@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Test issue template enforcement
         run: node --test .github/scripts/*.test.cjs
-      - name: Test notifier source identity
+      - name: Test package validation
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
   rust-lints:
