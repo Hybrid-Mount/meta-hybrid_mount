@@ -8,20 +8,17 @@ import re
 import zipfile
 
 
-ARCHS = {
-    "normal": ("arm64", "armv7", "x86_64", "riscv64"),
-    "wear": ("arm64", "armv7", "x86_64"),
-}
+ARCHS = ("arm64", "armv7", "x86_64", "riscv64")
+UPDATE_URL = "https://raw.githubusercontent.com/Hybrid-Mount/meta-hybrid_mount/dev/update.json"
 
 
-def expected_packages(target):
+def expected_targets(target):
     target = target.replace("x86-64", "x86_64")
-    return {
-        (flavor, arch)
-        for flavor, archs in ARCHS.items()
-        for arch in (*archs, "universal")
-        if target in (arch, "all") or (target == "split" and arch != "universal")
-    }
+    if target == "split":
+        return set(ARCHS)
+    if target == "all":
+        return {*ARCHS, "universal"}
+    return {target}
 
 
 def inspect_package(path, *, allow_legacy):
@@ -31,15 +28,12 @@ def inspect_package(path, *, allow_legacy):
             raise ValueError(f"duplicate ZIP entries or missing module.prop: {path.name}")
         lines = archive.read("module.prop").decode().splitlines()
         prop = dict(line.split("=", 1) for line in lines if "=" in line)
-        flavor = prop.get("packageFlavor")
         legacy = allow_legacy and "packageTarget" not in prop
         target = "universal" if legacy else prop.get("packageTarget")
-        if flavor not in ARCHS or target not in (*ARCHS[flavor], "universal"):
-            raise ValueError(f"unsupported flavor or target: {path.name}")
+        if target not in (*ARCHS, "universal"):
+            raise ValueError(f"unsupported package target: {path.name}")
 
-        suffix = "_Wear" if flavor == "wear" else ""
-        if flavor == "normal" and target != "universal":
-            suffix = "_Normal"
+        suffix = "" if target == "universal" else "_Normal"
         version = prop.get("version")
         if not version or not prop.get("versionCode", "").isdecimal():
             raise ValueError(f"invalid package version: {path.name}")
@@ -47,11 +41,11 @@ def inspect_package(path, *, allow_legacy):
         match = re.fullmatch(rf"Hybrid-Mount{suffix}-{re.escape(version)}-([0-9]+){ending}\.zip", path.name)
         if prop.get("id") != "hybrid_mount" or not match:
             raise ValueError(f"package identity mismatch: {path.name}")
-        update = "update-wear.json" if flavor == "wear" else "update.json"
-        update_url = f"https://raw.githubusercontent.com/Hybrid-Mount/meta-hybrid_mount/dev/{update}"
-        if prop.get("updateJson") != update_url:
+        if prop.get("updateJson") != UPDATE_URL:
             raise ValueError(f"wrong update channel: {path.name}")
-        archs = ARCHS[flavor] if target == "universal" else (target,)
+        if "webroot/index.html" not in names or not archive.getinfo("webroot/index.html").file_size:
+            raise ValueError(f"missing WebUI entry: {path.name}")
+        archs = ARCHS if target == "universal" else (target,)
         binaries = {n for n in names if n.startswith("binaries/") and not n.endswith("/")}
         if binaries != {f"binaries/hybrid-mount-{arch}" for arch in archs}:
             raise ValueError(f"incorrect userspace architectures: {path.name}")
@@ -61,7 +55,6 @@ def inspect_package(path, *, allow_legacy):
             raise ValueError(f"unexpected arm64 kernel modules: {path.name}")
 
     return {
-        "flavor": flavor,
         "target": target,
         "path": str(path.resolve()),
         "name": path.name,
@@ -73,12 +66,12 @@ def inspect_package(path, *, allow_legacy):
 
 
 def inspect_packages(directory, target="universal"):
-    expected = expected_packages(target)
+    expected = expected_targets(target)
     paths = sorted(Path(directory).glob("*.zip"))
-    if not expected or len(paths) != len(expected):
+    if len(paths) != len(expected):
         raise ValueError(f"expected {len(expected)} ZIPs for {target}, found {len(paths)}")
     packages = [inspect_package(path, allow_legacy=target == "universal") for path in paths]
-    if {(p["flavor"], p["target"]) for p in packages} != expected:
+    if {p["target"] for p in packages} != expected:
         raise ValueError(f"missing, duplicate or unexpected packages for {target}")
     if len({(p["version"], p["version_code"], p["revision"]) for p in packages}) != 1:
         raise ValueError("package versions or source revisions differ")
@@ -90,7 +83,7 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument(
         "--target",
-        choices=(*ARCHS["normal"], "x86-64", "universal", "split", "all"),
+        choices=(*ARCHS, "x86-64", "universal", "split", "all"),
         default="universal",
     )
     parser.add_argument("--github-output", type=Path)
@@ -103,7 +96,7 @@ def main():
             for package in packages:
                 if package["target"] == "universal":
                     for key in ("path", "name", "sha256"):
-                        output.write(f"{package['flavor']}_{key}={package[key]}\n")
+                        output.write(f"universal_{key}={package[key]}\n")
     print(json.dumps(packages, indent=2))
 
 

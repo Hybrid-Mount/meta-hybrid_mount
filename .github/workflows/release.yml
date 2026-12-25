@@ -20,7 +20,7 @@ env:
 
 jobs:
   build:
-    name: Build ${{ matrix.target }} packages
+    name: Build ${{ matrix.target }} package
     strategy:
       fail-fast: false
       matrix:
@@ -144,7 +144,7 @@ jobs:
           grep -q "^version = \"$RELEASE_VERSION\"$" Cargo.toml
           echo "building package version $RELEASE_VERSION from tag $RELEASE_TAG"
 
-      - name: Build compatible release packages
+      - name: Build target package
         run: |
           set -euo pipefail
           rm -rf output
@@ -205,7 +205,7 @@ jobs:
           pattern: package-*
           merge-multiple: true
 
-      - name: Verify all packages and resolve universal update assets
+      - name: Verify all packages and resolve the universal update asset
         id: paths
         run: |
           set -euo pipefail
@@ -223,22 +223,11 @@ jobs:
           GITHUB_REPO: ${{ github.repository }}
 
       - name: Precheck universal release package
-        # The official action normally renames assets. Use it only for validation;
-        # Match its normalized hybrid_mount-<code>-<version>.zip and the original
-        # normal release asset, while excluding Wear and splits from previous-version lookup.
+        # Match the validator's normalized filename and previous universal releases.
         uses: KernelSU-Modules/tools/actions/module-release@ca1187c92135b3c31e48d37e008d61153120a08b
         if: startsWith(github.ref, 'refs/tags/')
         with:
-          zip: ${{ steps.paths.outputs.normal_path }}
-          prerelease: ${{ env.PRERELEASE }}
-          asset-pattern: "*ount-*-*.zip"
-          dry-run: true
-
-      - name: Precheck universal Wear release package
-        uses: KernelSU-Modules/tools/actions/module-release@ca1187c92135b3c31e48d37e008d61153120a08b
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          zip: ${{ steps.paths.outputs.wear_path }}
+          zip: ${{ steps.paths.outputs.universal_path }}
           prerelease: ${{ env.PRERELEASE }}
           asset-pattern: "*ount-*-*.zip"
           dry-run: true
@@ -288,8 +277,7 @@ jobs:
         # and notifies without publishing, so there is no metadata to prepare.
         if: startsWith(github.ref, 'refs/tags/')
         env:
-          ZIP_NAME: ${{ steps.paths.outputs.normal_name }}
-          WEAR_ZIP_NAME: ${{ steps.paths.outputs.wear_name }}
+          ZIP_NAME: ${{ steps.paths.outputs.universal_name }}
         run: |
           set -euo pipefail
           TAG="${{ github.ref_name }}"
@@ -301,12 +289,7 @@ jobs:
             "$TAG" \
             "$VERSION_CODE" \
             "https://github.com/${{ github.repository }}/releases/download/$TAG/$ZIP_NAME"
-          cargo xtask update-json \
-            "$TAG" \
-            "$VERSION_CODE" \
-            "https://github.com/${{ github.repository }}/releases/download/$TAG/$WEAR_ZIP_NAME" \
-            --flavor wear
-          cp update.json update-wear.json /tmp/
+          cp update.json /tmp/
 
       - name: Sync version back to dev
         if: startsWith(github.ref, 'refs/tags/')
@@ -319,7 +302,6 @@ jobs:
           git checkout dev
 
           mv /tmp/update.json update.json
-          mv /tmp/update-wear.json update-wear.json
           cat /tmp/changelog.md | cat - changelog.md > temp && mv temp changelog.md
 
           # The same semver-checked version the package was built with, so a tag that Cargo would
@@ -328,7 +310,7 @@ jobs:
           grep -q "^version = \"$RELEASE_VERSION\"$" Cargo.toml
           cargo update
 
-          git add update.json update-wear.json changelog.md Cargo.toml Cargo.lock
+          git add update.json changelog.md Cargo.toml Cargo.lock
 
           if ! git diff --staged --quiet; then
             git commit -m "chore(release): sync version ${{ github.ref_name }} [skip ci]"

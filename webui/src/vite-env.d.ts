@@ -12,4 +12,12 @@ interface ImportMeta {
 
 declare module "miuix-vue";
 declare module "miuix-vue/icons";
-declare module "@webui-entry";
+
+interface Window {
+  ksu?: { isRunningInWearOS?: () => boolean };
+  wearWebUi?: {
+    getWearOSEnvironmentInfo?: () => string | null;
+    setScaleForWebViewEnable?: (enabled: boolean) => void;
+    resetRotaryTarget?: () => void;
+  };
+}

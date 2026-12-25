@@ -83,6 +83,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <!-- Keep optional manager insets out of Vite's required layout stylesheets. -->
+  <Teleport to="head">
+    <link rel="stylesheet" href="https://mui.kernelsu.org/internal/insets.css" />
+  </Teleport>
   <div class="app-root">
     <header class="top-bar">
       <div class="top-bar-content">

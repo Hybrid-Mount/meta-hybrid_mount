@@ -4,11 +4,9 @@ const test = require('node:test');
 const { validateReleaseAssets } = require('./release-assets.cjs');
 const expected = [
   'Hybrid-Mount-6.2.6-2000-universal.zip',
-  'Hybrid-Mount_Wear-6.2.6-2000-universal.zip',
-  'Hybrid-Mount_Normal-6.2.6-2000-riscv64.zip',
-  ...['Normal', 'Wear'].flatMap(flavor => ['arm64', 'armv7', 'x86_64'].map(
-    target => `Hybrid-Mount_${flavor}-6.2.6-2000-${target}.zip`,
-  )),
+  ...['arm64', 'armv7', 'x86_64', 'riscv64'].map(
+    target => `Hybrid-Mount_Normal-6.2.6-2000-${target}.zip`,
+  ),
 ].map((name, i) => ({ name, sha256: String(i).repeat(64) }));
 const draft = { draft: true, tag_name: 'v6.2.6' };
 const assets = expected.map(p => ({ name: p.name, digest: `sha256:${p.sha256}`, state: 'uploaded' }));

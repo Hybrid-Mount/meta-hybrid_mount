@@ -8,14 +8,6 @@ if [ -z "$APATCH" ] && [ -z "$KSU" ]; then
   abort "! unsupported root platform"
 fi
 
-PACKAGE_FLAVOR=$(sed -n 's/^packageFlavor=//p' "$MODPATH/module.prop")
-if [ "$PACKAGE_FLAVOR" = "wear" ]; then
-  case "$ARCH" in
-  arm64 | arm | x64) ;;
-  *) abort "! Wear package supports arm64, armv7 and x86_64 only: $ARCH" ;;
-  esac
-fi
-
 case "$ARCH" in
 arm64)
   BIN_FILE="hybrid-mount-arm64"

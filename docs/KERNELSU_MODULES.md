@@ -23,41 +23,30 @@ API 35, while arm64, armv7, and x86_64 use API 26.
 Integrate `dev` into `main` and wait for **Build Hybrid Mount** to pass before
 tagging. The release workflow resolves the tag through `cargo xtask release-version`,
 builds all four Android binaries, and verifies the prebuilt VFS source digests.
-The official `KernelSU-Modules/tools/actions/module-release` action checks both
-universal ZIPs against `module.yaml` in dry-run mode. The precheck pattern
-`*ount-*-*.zip` matches the validator's normalized filename and the normal
+The official `KernelSU-Modules/tools/actions/module-release` action checks the
+universal ZIP against `module.yaml` in dry-run mode. The precheck pattern
+`*ount-*-*.zip` matches the validator's normalized filename and the
 universal asset in previous releases. The workflow checks the names and SHA-256
-digests of all nine uploaded assets before publishing the draft, then verifies
+digests of all five uploaded assets before publishing the draft, then verifies
 `immutable: true`.
 
 ## Building and selecting packages
 
-`cargo xtask build --release` produces the two universal ZIPs. Use `-t` or
-`--target` to select a single architecture and `--flavor normal` or
-`--flavor wear` to select just one interface. For example,
-`cargo xtask build --release -t arm64 --flavor wear` builds the arm64 watch ZIP.
-
-| Target | Normal | Wear |
-| --- | --- | --- |
-| `arm64`, `armv7`, `x86-64` (also `x86_64`) | Selected architecture | Selected architecture |
-| `riscv64` | RISC-V only | Unsupported |
-| `universal` (default) | All four architectures | arm64, armv7 and x86_64 |
-
-Each invocation compiles the selected binaries once for both interfaces. Only
-arm64 and universal packages include the prebuilt kernel modules. The filenames
-in `output/` use `x86_64` for x86 and the following patterns for each flavor.
+`cargo xtask build --release` produces one universal ZIP with all four architectures.
+Use `-t` or `--target` to select `arm64`, `armv7`, `x86-64` (also `x86_64`) or
+`riscv64`. Only arm64 and universal packages include the prebuilt kernel modules.
+The filenames in `output/` use `x86_64` for x86 and follow these patterns.
 
 - `Hybrid-Mount_Normal-{version}-{commit_count}-{arch}.zip`
 - `Hybrid-Mount-{version}-{commit_count}-universal.zip`
-- `Hybrid-Mount_Wear-{version}-{commit_count}-{arch or universal}.zip`
 
-The catalog pattern `Hybrid-Mount-*.zip` selects the normal universal package.
-Manager updates follow `update.json` or `update-wear.json` to the respective
-universal ZIP, including after a single-architecture install. Both flavors share
-module ID `hybrid_mount` and configuration. Install the other flavor manually to
-switch interfaces.
+The catalog pattern `Hybrid-Mount-*.zip` selects the universal package. Manager
+updates follow `update.json` to that ZIP, including after a single-architecture
+install. Every ZIP includes the same `webroot/index.html`. The WebUI loads the
+watch layout when BakaSU reports `isRunningInWearOS() === true`. Remote phone
+sessions and managers without this API use the saved phone layout.
 
-CI collects seven single-architecture ZIPs. Releases add both universal ZIPs.
+CI collects four single-architecture ZIPs. Releases add the universal ZIP.
 `.github/scripts/package_artifacts.py` validates the complete set before upload.
 With `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` configured,
 `Tools-cx-app/telegram-upload-bot@v0.3.0` sends development builds to topic 37

@@ -1,6 +1,6 @@
 ---
 name: hm-build-release
-description: 用 cargo xtask 构建 Hybrid Mount 模块包（普通版四架构与 Wear 三架构，支持分包与通用包），并处理 update.json、changelog、Telegram 通知与发布流程。
+description: 用 cargo xtask 构建 Hybrid Mount 模块包（四个架构分包和通用包），并处理 update.json、changelog、Telegram 通知与发布流程。
 whenToUse: 需要打包可刷入的 KernelSU/APatch zip、生成 update.json/changelog，或执行与复核发布流程时。
 ---
 
@@ -9,17 +9,16 @@ whenToUse: 需要打包可刷入的 KernelSU/APatch zip、生成 update.json/cha
 ## 构建
 
 ```bash
-cargo xtask build            # debug：普通版 + Wear 双包
+cargo xtask build            # debug 通用包
 cargo xtask build --release  # release 构建
 cargo xtask build --ci -t arm64  # CI 按架构编译，--ci 等价 --release
-cargo xtask build --release --flavor wear  # 仅 Wear（normal 为仅普通版）
 ```
 
 `xtask` 构建流程（`xtask/src/main.rs`）：
 
-1. `-t/--target` 选择 `arm64`、`armv7`、`x86-64`（别名 `x86_64`）、`riscv64` 或 `universal`（默认）。ARM 和 x86_64 使用 API 26，RISC-V 使用 API 35 和直接 NDK + build-std，仅支持普通版。
-2. 一次编译所选架构，按 `MODULE_ID=hybrid_mount`、`WEBUI_FLAVOR=normal|wear` 将前端构建到 `output/webui-<flavor>/`。
-3. 在 `output/stage-<flavor>-<target>/` 组装模块并生成 `module.prop`，写入 `packageFlavor`、`packageTarget` 和各自的 `updateJson`。内核预编译件只进入 arm64 和通用包。
+1. `-t/--target` 选择 `arm64`、`armv7`、`x86-64`（别名 `x86_64`）、`riscv64` 或 `universal`（默认）。ARM 和 x86_64 使用 API 26，RISC-V 使用 API 35 和直接 NDK + build-std。
+2. 编译所选架构，注入 `MODULE_ID=hybrid_mount` 将手机和手表共用的前端构建到 `output/webui/`。
+3. 在 `output/stage-<target>/` 组装模块并生成 `module.prop`，写入 `packageTarget` 和统一的 `updateJson`。内核预编译件只进入 arm64 和通用包。
 4. 产物名见 `docs/KERNELSU_MODULES.md`。CI 用 `.github/scripts/package_artifacts.py` 检查目标、架构、更新渠道、版本、来源修订和哈希。
 
 版本来源：
@@ -52,11 +51,10 @@ code 更高时才收到更新，若预发布高于正式版，试过预发布的
 ## update.json
 
 ```bash
-cargo xtask update-json <version> <version_code> <normal_zip_url>
-cargo xtask update-json <version> <version_code> <wear_zip_url> --flavor wear
+cargo xtask update-json <version> <version_code> <universal_zip_url>
 ```
 
-分别写 `update.json`、`update-wear.json`，避免更新切换 flavor。默认 changelog URL 指向 dev 分支的 `changelog.md`，可用 `--changelog` 覆盖。
+`update.json` 指向通用包。默认 changelog URL 指向 dev 分支的 `changelog.md`，可用 `--changelog` 覆盖。
 
 ## Telegram 通知
 
@@ -66,11 +64,11 @@ cargo xtask update-json <version> <version_code> <wear_zip_url> --flavor wear
 
 1. `cargo xtask release-version` 校验 tag 并统一生成版本事实；验证 VFS 产物来源。
 2. 五个矩阵任务执行 `cargo xtask build --release -t <target>`，分别校验并上传 `package-<target>`。
-3. release job 汇总 7 个分包和 2 个通用包，运行 `package_artifacts.py packages --target all`，对两个通用包执行官方 dry-run precheck。
-4. 将 9 个 ZIP 上传到同一份草稿，`.github/scripts/release-assets.cjs` 核对每个附件的文件名和 SHA256 后发布并检查 immutable。
-5. 两个更新渠道分别指向对应的通用包，同步版本与 changelog 到 dev 后发送 Telegram 通知。
+3. release job 汇总 4 个分包和 1 个通用包，运行 `package_artifacts.py packages --target all`，对通用包执行官方 dry-run precheck。
+4. 将 5 个 ZIP 上传到同一份草稿，`.github/scripts/release-assets.cjs` 核对每个附件的文件名和 SHA256 后发布并检查 immutable。
+5. 同步 `update.json`、版本与 changelog 到 dev 后发送 Telegram 通知。
 
-目录只匹配 `Hybrid-Mount-*.zip`。普通版分包使用 `_Normal`，Wear 包使用 `_Wear`，确保目录只选中普通版通用包。
+架构分包使用 `Hybrid-Mount_Normal-` 前缀，确保目录匹配规则 `Hybrid-Mount-*.zip` 只选中通用包。
 
 分支模型：`main` 稳定，`dev` 开发，PR 目标为 `dev`。
 

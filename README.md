@@ -6,7 +6,9 @@ Hybrid Mount is a KernelSU and APatch meta-module. At boot it scans module files
 
 ## Installation
 
-Read the [usage notice](USAGE_NOTICE.md), then download the ZIP for your device architecture or choose `universal` from [GitHub Releases](https://github.com/Hybrid-Mount/meta-hybrid_mount/releases). Choose `_Wear` for Wear OS. Install the ZIP in the KernelSU or APatch manager. Use the volume keys to choose a default backend on first install. Upgrades preserve your configuration.
+Read the [usage notice](USAGE_NOTICE.md), then download the ZIP for your device architecture or choose `universal` from [GitHub Releases](https://github.com/Hybrid-Mount/meta-hybrid_mount/releases). Install the ZIP in the KernelSU or APatch manager. Use the volume keys to choose a default backend on first install. Upgrades preserve your configuration.
+
+Phones and watches use the same ZIP. BakaSU opens the watch layout on Wear OS and the phone layout when managing a watch remotely from a phone. If you installed the old `_Wear` package, install the shared ZIP manually once to receive future updates.
 
 ## Configuration
 

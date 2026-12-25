@@ -1,39 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, expect, it, vi } from "vitest";
-import { useWearLayout } from "./wearLayout";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isRunningInWearOS } from "./wearLayout";
 
 describe("Wear layout selection", () => {
-  it("selects Wear when the device probe identifies a watch", async () => {
-    const isWatch = vi.fn().mockResolvedValue(true);
-    await expect(useWearLayout("", isWatch)).resolves.toBe(true);
-    expect(isWatch).toHaveBeenCalledOnce();
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("selects Wear only for a local watch WebView", () => {
+    vi.stubGlobal("window", { ksu: { isRunningInWearOS: () => true } });
+    expect(isRunningInWearOS()).toBe(true);
   });
 
-  it("selects the phone layout when the device probe finds no watch", async () => {
-    await expect(useWearLayout("", async () => false)).resolves.toBe(false);
+  it.each([false, undefined, "true", 1])("uses the phone layout for %j", (value) => {
+    vi.stubGlobal("window", {
+      ksu: { isRunningInWearOS: () => value },
+      wearWebUi: {},
+    });
+    expect(isRunningInWearOS()).toBe(false);
   });
 
-  it("honors a layout override without calling the bridge", async () => {
-    const isWatch = vi.fn();
-    await expect(useWearLayout("?layout=wear", isWatch)).resolves.toBe(true);
-    await expect(useWearLayout("?layout=phone", isWatch)).resolves.toBe(false);
-    expect(isWatch).not.toHaveBeenCalled();
-  });
-
-  it("falls back when the device probe fails", async () => {
-    const isWatch = vi.fn().mockRejectedValue(new Error("Bridge unavailable"));
-    await expect(useWearLayout("", isWatch)).resolves.toBe(false);
-  });
-
-  it("falls back when the bridge never calls back", async () => {
-    vi.useFakeTimers();
-    try {
-      const result = useWearLayout("", () => new Promise(() => {}));
-      await vi.runAllTimersAsync();
-      await expect(result).resolves.toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("falls back when the manager lacks the API or the bridge fails", () => {
+    vi.stubGlobal("window", {});
+    expect(isRunningInWearOS()).toBe(false);
+    window.ksu = {};
+    expect(isRunningInWearOS()).toBe(false);
+    window.ksu.isRunningInWearOS = () => {
+      throw new Error("Bridge unavailable");
+    };
+    expect(isRunningInWearOS()).toBe(false);
   });
 });

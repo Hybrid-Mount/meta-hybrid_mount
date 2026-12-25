@@ -1,24 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-const WATCH_PROBE_TIMEOUT_MS = 1000;
-
-export async function useWearLayout(
-  search: string,
-  isWatch: () => Promise<boolean>,
-): Promise<boolean> {
-  const override = new URLSearchParams(search).get("layout");
-  if (override === "wear") return true;
-  if (override === "phone") return false;
-
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  const fallback = new Promise<false>((resolve) => {
-    timeout = setTimeout(() => resolve(false), WATCH_PROBE_TIMEOUT_MS);
-  });
+// BakaSU reports where the WebView runs, including remote sessions from a phone.
+export function isRunningInWearOS(): boolean {
   try {
-    return await Promise.race([isWatch(), fallback]);
+    return window.ksu?.isRunningInWearOS?.() === true;
   } catch {
     return false;
-  } finally {
-    clearTimeout(timeout);
   }
 }

@@ -31,7 +31,7 @@ whenToUse: 需要改 workflow、确认某个改动会不会触发或被门禁拦
 两处提交回写，都是「源码提交在前、产物提交在后」的两段式：
 
 1. `kernel-module.yml` → `package-binaries`：push 到 `dev` 且改动 `module/vfs/**` 时，重建并提交 `module/vfs/binaries/`（7 个 `.ko` + `list.txt` + `sources.txt`），message `chore(vfs): refresh the prebuilt hybridmount modules [skip ci]`，`git push origin "HEAD:${GITHUB_REF_NAME}"`；`GITHUB_REF_TYPE != branch` 直接 exit 1；`git diff --cached --quiet` 时跳过。手动运行时只在 `commit_binaries=true` 才提交。
-2. `release.yml` → `release` job 的 `Sync version back to dev`：`git fetch origin dev && git checkout dev`，覆盖 `update.json`、`update-wear.json`、把 changelog 前插到 `changelog.md`、`sed` 版本进 `Cargo.toml` 并 `cargo update`，有 staged diff 才提交 `chore(release): sync version <tag> [skip ci]` 并 push `dev`。它落在**当时的 dev**，不是 tag 指向的 commit 上。
+2. `release.yml` → `release` job 的 `Sync version back to dev` 执行 `git fetch origin dev && git checkout dev`，覆盖 `update.json`，把 changelog 前插到 `changelog.md`，用 `sed` 更新 `Cargo.toml` 版本并执行 `cargo update`，有 staged diff 才提交 `chore(release): sync version <tag> [skip ci]` 并 push `dev`。提交落在**当时的 dev** 上。
 
 **两个提交之间的中间态是预期的失败**：源码提交之后、`package-binaries` 落地之前，`tests/shell/vfs_sources_digest.sh` 必然 FAIL（`lints.yml` 的 `Verify prebuilt VFS modules still match their sources`、`release.yml` 的 `Verify the prebuilt VFS modules match their sources` 都调它）。不要把它当回归修，等自动提交，或手动重建：
 
@@ -49,12 +49,12 @@ gh workflow run 'Build VFS kernel module' --ref dev -f commit_binaries=true
 1. `cargo xtask release-version "$RELEASE_TAG"` → `version` / `version_code` / `prerelease` 三行写进 `$GITHUB_OUTPUT`，同时校验 semver（非法 tag 在任何构建前就失败）。仅在 `refs/tags/` 下执行。
 2. `sh tests/shell/vfs_sources_digest.sh`：tag 可指向任意 commit，所以发布前再挡一次源码/产物漂移。
 3. 将 tag 版本写入 `Cargo.toml`。矩阵按四个架构与 `universal` 执行 `cargo xtask build --release -t <target>`，分别上传 `package-<target>`。
-4. release job 汇总 7 个分包与 2 个通用包，用 `package_artifacts.py packages --target all` 校验版本、架构、更新渠道和修订号，记录所有 SHA256 并生成 changelog。
-5. 仅 tag 构建对两个通用包执行官方 dry-run precheck，将所有包上传到同一份草稿。`release-assets.cjs` 检查 9 个附件的名称和 SHA256 后发布并验证 immutable。
-6. 通过 `cargo xtask update-json` 将 `update.json` 和 `update-wear.json` 分别指向普通版和 Wear 通用包，随后同步回 dev。
+4. release job 汇总 4 个分包与 1 个通用包，用 `package_artifacts.py packages --target all` 校验版本、架构、更新渠道和修订号，记录所有 SHA256 并生成 changelog。
+5. 仅 tag 构建对通用包执行官方 dry-run precheck，将所有包上传到同一份草稿。`release-assets.cjs` 检查 5 个附件的名称和 SHA256 后发布并验证 immutable。
+6. 通过 `cargo xtask update-json` 将 `update.json` 指向通用包，随后同步回 dev。
 7. `Tools-cx-app/telegram-upload-bot@v0.3.0` 上传 `packages/*.zip`，`topic_id` 为 6。
 
-日常构建的 collect job 用 `--target split` 校验 7 个架构分包。dev 构建发送到话题 37，main 预热和 PR 跳过通知。
+日常构建的 collect job 用 `--target split` 校验 4 个架构分包。dev 构建发送到话题 37，main 预热和 PR 跳过通知。
 
 versionCode 换算：`(major*100000 + minor*1000 + patch) * 1000 + 槽位`；正式版槽位 `999`，预发布槽位 = stage 序号 ×100 + number，stage 固定顺序 `alpha` → `beta` → `rc`，number 取 1–99。所以 `v6.2.1-rc.1` = 602001301 **低于** `v6.2.1` = 602001999。带 `+build` 元数据、非 semver、patch 前导零、未列出的 stage 一律被 `release-version` 拒绝。
 `workflow_dispatch` 触发时没有 tag：版本解析、写版本、`update-json`、建 release、同步回 dev 全部跳过，只构建 + 发通知。

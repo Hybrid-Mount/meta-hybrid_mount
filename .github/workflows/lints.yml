@@ -301,5 +301,3 @@ jobs:
           pnpm exec playwright install --with-deps --only-shell chromium
       - name: Test Wear browser interactions
         run: pnpm test:wear
-      - name: Build Wear WebUI
-        run: WEBUI_FLAVOR=wear pnpm build

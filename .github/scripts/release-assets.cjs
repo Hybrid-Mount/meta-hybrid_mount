@@ -5,10 +5,10 @@ function validateReleaseAssets(draft, assets, tag, expected) {
     throw new Error('Expected a draft for the current release tag; refusing to publish');
   }
   const digests = new Map(expected.map(p => [p.name, p.sha256]));
-  // Four normal and three Wear splits, plus the two universal update packages.
-  if (digests.size !== 9 || expected.length !== digests.size || assets.length !== digests.size ||
+  // Four architecture splits and the universal update package.
+  if (digests.size !== 5 || expected.length !== digests.size || assets.length !== digests.size ||
       new Set(assets.map(a => a.name)).size !== digests.size) {
-    throw new Error('Expected all nine distinct module ZIPs');
+    throw new Error('Expected all five distinct module ZIPs');
   }
   for (const asset of assets) {
     const digest = digests.get(asset.name);

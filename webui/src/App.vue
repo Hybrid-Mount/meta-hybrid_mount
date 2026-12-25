@@ -2,12 +2,16 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from "vue";
 import { uiStore } from "./lib/stores/uiStore";
+import { isRunningInWearOS } from "./lib/wearLayout";
 
+const onWatch = isRunningInWearOS();
+const WearApp = defineAsyncComponent(() => import("./ui/wear/App.vue"));
 const MiuixApp = defineAsyncComponent(() => import("./ui/miuix/App.vue"));
 const Md3App = defineAsyncComponent(() => import("./ui/md3/App.vue"));
 </script>
 
 <template>
-  <Md3App v-if="uiStore.uiStyle === 'md3'" />
+  <WearApp v-if="onWatch" />
+  <Md3App v-else-if="uiStore.uiStyle === 'md3'" />
   <MiuixApp v-else />
 </template>

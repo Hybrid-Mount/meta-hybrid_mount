@@ -31,32 +31,6 @@ const UPDATE_JSON_URL: &str =
     "https://raw.githubusercontent.com/Hybrid-Mount/meta-hybrid_mount/dev/update.json";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
-enum Flavor {
-    Normal,
-    Wear,
-}
-
-impl Flavor {
-    fn slug(self) -> &'static str {
-        match self {
-            Self::Normal => "normal",
-            Self::Wear => "wear",
-        }
-    }
-
-    fn supports(self, target: Target) -> bool {
-        self == Self::Normal || target != Target::Riscv64
-    }
-
-    fn update_file(self) -> &'static str {
-        match self {
-            Self::Normal => "update.json",
-            Self::Wear => "update-wear.json",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 enum Target {
     Arm64,
     Armv7,
@@ -77,22 +51,10 @@ impl Target {
         }
     }
 
-    fn flavors(self, requested: Option<Flavor>) -> Result<Vec<Flavor>> {
-        let flavors: Vec<_> = [Flavor::Normal, Flavor::Wear]
-            .into_iter()
-            .filter(|flavor| requested.is_none_or(|f| f == *flavor) && flavor.supports(self))
-            .collect();
-        if flavors.is_empty() {
-            bail!("Wear does not support {}", self.suffix());
-        }
-        Ok(flavors)
-    }
-
-    fn archs(self, flavors: &[Flavor]) -> impl Iterator<Item = &'static AndroidArch> {
-        ANDROID_ARCHS.iter().filter(move |arch| {
-            (self == Self::Universal || self == arch.target)
-                && flavors.iter().any(|flavor| flavor.supports(arch.target))
-        })
+    fn archs(self) -> impl Iterator<Item = &'static AndroidArch> {
+        ANDROID_ARCHS
+            .iter()
+            .filter(move |arch| self == Self::Universal || self == arch.target)
     }
 }
 
@@ -113,10 +75,7 @@ enum Commands {
         /// CI mode, equivalent to release
         #[arg(long)]
         ci: bool,
-        /// Build only this flavor; by default build every compatible flavor
-        #[arg(long, value_enum)]
-        flavor: Option<Flavor>,
-        /// Package a single architecture or all architectures supported by the flavor
+        /// Package a single architecture or all supported architectures
         #[arg(short, long, value_enum, default_value = "universal")]
         target: Target,
     },
@@ -139,8 +98,6 @@ enum Commands {
             default_value = "https://raw.githubusercontent.com/Hybrid-Mount/meta-hybrid_mount/dev/changelog.md"
         )]
         changelog: String,
-        #[arg(long, value_enum, default_value = "normal")]
-        flavor: Flavor,
     },
 }
 
@@ -150,17 +107,15 @@ fn main() -> Result<()> {
         Commands::Build {
             release,
             ci,
-            flavor,
             target,
-        } => build(release || ci, flavor, target),
+        } => build(release || ci, target),
         Commands::ReleaseVersion { tag } => print_release_version(&tag),
         Commands::UpdateJson {
             version,
             version_code,
             zip_url,
             changelog,
-            flavor,
-        } => write_update_json(&version, version_code, &zip_url, &changelog, flavor),
+        } => write_update_json(&version, version_code, &zip_url, &changelog),
     }
 }
 
@@ -427,12 +382,12 @@ fn remove_file_if_exists(path: &Path) -> Result<()> {
     }
 }
 
-fn build_webui(webui: &Path, flavor: Flavor) -> Result<()> {
+fn build_webui(webui: &Path) -> Result<()> {
+    run_command("pnpm", &["install", "--frozen-lockfile"], webui)?;
     let status = Command::new(if cfg!(windows) { "pnpm.cmd" } else { "pnpm" })
         .args(["run", "build"])
         .current_dir(webui)
         .env("MODULE_ID", MODULE_ID)
-        .env("WEBUI_FLAVOR", flavor.slug())
         .status()
         .context("failed to run pnpm run build")?;
     if !status.success() {
@@ -569,8 +524,8 @@ fn compile_through_ndk(root: &Path, release: bool, arch: &AndroidArch) -> Result
     Ok(())
 }
 
-fn compile_binaries(root: &Path, release: bool, target: Target, flavors: &[Flavor]) -> Result<()> {
-    let (ndk, direct): (Vec<_>, Vec<_>) = target.archs(flavors).partition(|arch| arch.cargo_ndk);
+fn compile_binaries(root: &Path, release: bool, target: Target) -> Result<()> {
+    let (ndk, direct): (Vec<_>, Vec<_>) = target.archs().partition(|arch| arch.cargo_ndk);
     if !ndk.is_empty() {
         run_command("rustup", &rustup_target_args(&ndk), root)?;
         run_command("cargo", &cargo_ndk_args(release, &ndk), root)?;
@@ -581,33 +536,25 @@ fn compile_binaries(root: &Path, release: bool, target: Target, flavors: &[Flavo
     Ok(())
 }
 
-fn render_module_prop(version: &str, version_code: u64, flavor: Flavor, target: Target) -> String {
-    let name = if flavor == Flavor::Wear {
-        "Hybrid Mount Wear"
-    } else {
-        MODULE_NAME
-    };
-    let update_url = UPDATE_JSON_URL.replace("update.json", flavor.update_file());
+fn render_module_prop(version: &str, version_code: u64, target: Target) -> String {
     format!(
         "id={MODULE_ID}\n\
-         name={name}\n\
+         name={MODULE_NAME}\n\
          version={version}\n\
          versionCode={version_code}\n\
          author={MODULE_AUTHOR}\n\
          description={MODULE_DESCRIPTION}\n\
-         updateJson={update_url}\n\
-         packageFlavor={}\n\
+         updateJson={UPDATE_JSON_URL}\n\
          packageTarget={}\n\
          metamodule=1\n",
-        flavor.slug(),
         target.suffix()
     )
 }
 
-fn stage_module(root: &Path, flavor: Flavor, target: Target, profile: &str) -> Result<PathBuf> {
+fn stage_module(root: &Path, target: Target, profile: &str) -> Result<PathBuf> {
     let stage = root
         .join("output")
-        .join(format!("stage-{}-{}", flavor.slug(), target.suffix()));
+        .join(format!("stage-{}", target.suffix()));
     remove_dir_if_exists(&stage)?;
     fs::create_dir_all(&stage)?;
 
@@ -618,12 +565,11 @@ fn stage_module(root: &Path, flavor: Flavor, target: Target, profile: &str) -> R
     )
     .context("failed to stage module files")?;
 
-    // Generated files are always selected explicitly; never inherit stale files
-    // from a previous local build of another flavor or architecture.
+    // Replace any generated files left in module/ by a previous local build.
     remove_dir_if_exists(&stage.join("webroot"))?;
     fs::create_dir_all(stage.join("webroot"))?;
     fs_extra::dir::copy(
-        root.join("output").join(format!("webui-{}", flavor.slug())),
+        root.join("output/webui"),
         stage.join("webroot"),
         &CopyOptions::new().content_only(true),
     )?;
@@ -638,7 +584,7 @@ fn stage_module(root: &Path, flavor: Flavor, target: Target, profile: &str) -> R
         }
     }
 
-    for arch in target.archs(&[flavor]) {
+    for arch in target.archs() {
         let binary = root
             .join("target")
             .join(arch.rust_target)
@@ -654,12 +600,12 @@ fn stage_module(root: &Path, flavor: Flavor, target: Target, profile: &str) -> R
     Ok(stage)
 }
 
-fn zip_name(version: &str, commit_count: &str, flavor: Flavor, target: Target) -> String {
+fn zip_name(version: &str, commit_count: &str, target: Target) -> String {
     // Reserve the historical Hybrid-Mount- prefix for the catalog and its version checks.
-    let suffix = match (flavor, target) {
-        (Flavor::Normal, Target::Universal) => "",
-        (Flavor::Normal, _) => "_Normal",
-        (Flavor::Wear, _) => "_Wear",
+    let suffix = if target == Target::Universal {
+        ""
+    } else {
+        "_Normal"
     };
     format!(
         "Hybrid-Mount{suffix}-{version}-{commit_count}-{}.zip",
@@ -667,8 +613,7 @@ fn zip_name(version: &str, commit_count: &str, flavor: Flavor, target: Target) -
     )
 }
 
-fn build(release: bool, flavor: Option<Flavor>, target: Target) -> Result<()> {
-    let flavors = target.flavors(flavor)?;
+fn build(release: bool, target: Target) -> Result<()> {
     let root = workspace_root()?;
     vfs_package::verify(&root)?;
     let version = package_version()?;
@@ -680,21 +625,17 @@ fn build(release: bool, flavor: Option<Flavor>, target: Target) -> Result<()> {
     let commit_count = git_commit_count()?;
 
     let profile = if release { "release" } else { "debug" };
-    compile_binaries(&root, release, target, &flavors)?;
-    let webui = root.join("webui");
-    run_command("pnpm", &["install", "--frozen-lockfile"], &webui)?;
-    for flavor in flavors {
-        build_webui(&webui, flavor)?;
-        let stage = stage_module(&root, flavor, target, profile)?;
-        let prop = render_module_prop(&version, version_code, flavor, target);
-        fs::write(stage.join("module.prop"), prop)?;
+    compile_binaries(&root, release, target)?;
+    build_webui(&root.join("webui"))?;
+    let stage = stage_module(&root, target, profile)?;
+    let prop = render_module_prop(&version, version_code, target);
+    fs::write(stage.join("module.prop"), prop)?;
 
-        let zip_path = root
-            .join("output")
-            .join(zip_name(&version, &commit_count, flavor, target));
-        zip_create_from_directory_with_options(&zip_path, &stage, |_| FileOptions::default())?;
-        println!("created {}", zip_path.display());
-    }
+    let zip_path = root
+        .join("output")
+        .join(zip_name(&version, &commit_count, target));
+    zip_create_from_directory_with_options(&zip_path, &stage, |_| FileOptions::default())?;
+    println!("created {}", zip_path.display());
     Ok(())
 }
 
@@ -703,7 +644,6 @@ fn write_update_json(
     version_code: u64,
     zip_url: &str,
     changelog: &str,
-    flavor: Flavor,
 ) -> Result<()> {
     let root = workspace_root()?;
     let payload = serde_json::json!({
@@ -713,10 +653,10 @@ fn write_update_json(
         "changelog": changelog,
     });
     fs::write(
-        root.join(flavor.update_file()),
+        root.join("update.json"),
         format!("{}\n", serde_json::to_string_pretty(&payload)?),
     )?;
-    println!("{} written for {version}", flavor.update_file());
+    println!("update.json written for {version}");
     Ok(())
 }
 
@@ -725,7 +665,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn build_targets_select_only_compatible_architectures_and_flavors() {
+    fn build_targets_select_only_the_requested_architecture() {
         for (value, target) in [
             ("arm64", Target::Arm64),
             ("armv7", Target::Armv7),
@@ -738,42 +678,33 @@ mod tests {
                 panic!("expected build")
             };
             assert_eq!(parsed, target);
-            let flavors = target.flavors(None).unwrap();
-            let archs: Vec<_> = target.archs(&flavors).map(|a| a.target).collect();
+            let archs: Vec<_> = target.archs().map(|a| a.target).collect();
             assert_eq!(archs, [target]);
-            if target == Target::Riscv64 {
-                assert_eq!(flavors, [Flavor::Normal]);
-                assert!(target.flavors(Some(Flavor::Wear)).is_err());
-            } else {
-                assert_eq!(flavors, [Flavor::Normal, Flavor::Wear]);
-            }
         }
         assert!(Cli::try_parse_from(["xtask", "build", "--target", "x86"]).is_err());
     }
 
     #[test]
-    fn wear_build_has_arm_and_x86_64_targets_and_its_own_update_channel() {
-        let archs: Vec<_> = Target::Universal.archs(&[Flavor::Wear]).collect();
-        let args = cargo_ndk_args(true, &archs);
-        assert!(args.contains(&"arm64-v8a"));
-        assert!(args.contains(&"armeabi-v7a"));
-        assert!(args.contains(&"x86_64"));
-        assert!(!args.contains(&"riscv64"));
-        assert_eq!(archs.len(), 3);
-        let prop = render_module_prop("6.2.6", 602006999, Flavor::Wear, Target::X86_64);
-        assert!(prop.contains("id=hybrid_mount\n"));
-        assert!(prop.contains("name=Hybrid Mount Wear\n"));
-        assert!(prop.contains("/update-wear.json\n"));
-        assert!(prop.contains("packageFlavor=wear\n"));
-        assert!(prop.contains("packageTarget=x86_64\n"));
-        assert!(
-            !render_module_prop("6.2.6", 602006999, Flavor::Normal, Target::Universal)
-                .contains("update-wear.json")
+    fn split_and_universal_packages_share_one_update_channel() {
+        for target in [Target::X86_64, Target::Universal] {
+            let prop = render_module_prop("6.2.6", 602006999, target);
+            assert!(prop.contains("id=hybrid_mount\n"));
+            assert!(prop.contains("name=Hybrid Mount\n"));
+            assert!(prop.contains("/update.json\n"));
+            assert!(prop.contains(&format!("packageTarget={}\n", target.suffix())));
+        }
+        assert_eq!(
+            zip_name("6.2.6", "2000", Target::Universal),
+            "Hybrid-Mount-6.2.6-2000-universal.zip"
+        );
+        assert_eq!(
+            zip_name("6.2.6", "2000", Target::X86_64),
+            "Hybrid-Mount_Normal-6.2.6-2000-x86_64.zip"
         );
     }
 
     #[test]
-    fn staging_isolates_frontends_and_removes_stale_binaries() {
+    fn staging_shares_the_webui_and_isolates_target_binaries() {
         let root = tempfile::tempdir().expect("root");
         fs::create_dir_all(root.path().join("module/binaries")).expect("module");
         fs::create_dir_all(root.path().join("module/webroot")).expect("old frontend");
@@ -783,11 +714,9 @@ mod tests {
         )
         .expect("old binary");
         fs::write(root.path().join("module/webroot/phone.js"), b"stale").expect("old frontend");
-        for flavor in [Flavor::Normal, Flavor::Wear] {
-            let frontend = root.path().join(format!("output/webui-{}", flavor.slug()));
-            fs::create_dir_all(&frontend).expect("frontend");
-            fs::write(frontend.join("index.html"), flavor.slug()).expect("entry");
-        }
+        let frontend = root.path().join("output/webui");
+        fs::create_dir_all(&frontend).expect("frontend");
+        fs::write(frontend.join("index.html"), "webui").expect("entry");
         for arch in ANDROID_ARCHS {
             let dir = root
                 .path()
@@ -804,21 +733,22 @@ mod tests {
             fs::create_dir_all(dir.join("src")).unwrap();
             fs::write(dir.join("src/LICENSE"), b"license").unwrap();
         }
-        let stage = stage_module(root.path(), Flavor::Wear, Target::X86_64, "release").unwrap();
-        assert_eq!(
-            fs::read_to_string(stage.join("webroot/index.html")).expect("entry"),
-            "wear"
-        );
-        assert!(!stage.join("webroot/phone.js").exists());
+        let stage = stage_module(root.path(), Target::X86_64, "release").unwrap();
+        let universal = stage_module(root.path(), Target::Universal, "release").unwrap();
+        for package in [&stage, &universal] {
+            assert_eq!(
+                fs::read_to_string(package.join("webroot/index.html")).expect("entry"),
+                "webui"
+            );
+            assert!(!package.join("webroot/phone.js").exists());
+        }
         assert_eq!(
             fs::read(stage.join("binaries/hybrid-mount-x86_64")).expect("x86 binary"),
             b"x86_64"
         );
         assert_eq!(fs::read_dir(stage.join("binaries")).unwrap().count(), 1);
-        let universal =
-            stage_module(root.path(), Flavor::Wear, Target::Universal, "release").unwrap();
-        assert_eq!(fs::read_dir(universal.join("binaries")).unwrap().count(), 3);
-        assert!(!universal.join("binaries/hybrid-mount-riscv64").exists());
+        assert_eq!(fs::read_dir(universal.join("binaries")).unwrap().count(), 4);
+        assert!(universal.join("binaries/hybrid-mount-riscv64").is_file());
         for subtree in ["vfs", "lkm"] {
             assert!(stage.join(subtree).join("src/LICENSE").is_file());
             assert!(!stage.join(subtree).join("binaries").exists());
@@ -976,9 +906,8 @@ mod tests {
 
     #[test]
     fn android_build_uses_one_multitarget_cargo_ndk_invocation() {
-        let flavors = Target::Universal.flavors(None).unwrap();
         let archs: Vec<_> = Target::Universal
-            .archs(&flavors)
+            .archs()
             .filter(|arch| arch.cargo_ndk)
             .collect();
         assert_eq!(
@@ -1024,11 +953,7 @@ mod tests {
         assert_eq!(riscv.target.suffix(), "riscv64");
         assert_eq!(riscv.api_level, "35");
         assert_eq!(riscv.clang_prefix, "riscv64-linux-android");
-        assert!(
-            Target::Riscv64
-                .archs(&[Flavor::Normal])
-                .all(|arch| !arch.cargo_ndk)
-        );
+        assert!(Target::Riscv64.archs().all(|arch| !arch.cargo_ndk));
     }
 
     #[test]

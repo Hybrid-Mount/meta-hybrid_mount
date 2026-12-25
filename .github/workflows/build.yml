@@ -53,7 +53,7 @@ env:
 
 jobs:
   build:
-    name: Build ${{ matrix.target }} packages
+    name: Build ${{ matrix.target }} package
     strategy:
       fail-fast: false
       matrix:
@@ -145,7 +145,7 @@ jobs:
           restore-keys: |
             riscv64-sysroot-${{ runner.os }}-${{ steps.rust-toolchain.outputs.id }}-
 
-      - name: Build compatible packages
+      - name: Build target package
         run: |
           set -euo pipefail
           rm -rf output
@@ -165,7 +165,7 @@ jobs:
           path: target/riscv64-linux-android
           key: ${{ steps.riscv64-sysroot.outputs.cache-primary-key }}
 
-      - name: Upload target packages
+      - name: Upload target package
         uses: actions/upload-artifact@v7
         with:
           name: split-${{ matrix.target }}

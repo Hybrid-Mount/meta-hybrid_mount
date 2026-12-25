@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 
-process.env.WEBUI_FLAVOR = "wear";
 const server = await createServer({
   server: { host: "127.0.0.1", port: 0 },
   logLevel: "error",
@@ -67,10 +66,13 @@ async function setup(
     ({ scale, locale, install }) => {
       window.wearTestInstall = install;
       localStorage.setItem("locale", locale);
+      window.ksu = { isRunningInWearOS: () => true };
       window.wearRotaryResets = 0;
       window.wearWebUi = {
         resetRotaryTarget: () => window.wearRotaryResets++,
-        getEnvironment: () => JSON.stringify({ version: 1, scale, round: true }),
+        getWearOSEnvironmentInfo: () =>
+          JSON.stringify({ version: 1, scale, round: true, hourCycle: "h23" }),
+        setScaleForWebViewEnable: (enabled) => (window.wearScaleEnabled = enabled),
       };
     },
     { scale, locale, install },
@@ -184,6 +186,53 @@ async function historyGesture(page, row, gesture) {
   await page.waitForTimeout(300);
 }
 try {
+  for (const style of ["md3", "miuix"]) {
+    const page = await browser.newPage();
+    await page.route("https://**", (route) => route.abort());
+    await page.addInitScript((style) => {
+      localStorage.setItem("uiStyle", style);
+      if (style === "md3") return;
+      window.ksu = { isRunningInWearOS: () => false };
+      window.wearWebUi = {
+        getWearOSEnvironmentInfo: () => (window.wearCalled = true),
+        setScaleForWebViewEnable: () => (window.wearCalled = true),
+      };
+    }, style);
+    await page.goto(origin);
+    await page.locator(style === "md3" ? ".bottom-nav" : ".miuix-swipe-track").waitFor();
+    assert.equal(await page.locator(".wear-app").count(), 0);
+    assert.equal(await page.evaluate(() => window.wearCalled), undefined);
+    await page.close();
+  }
+  console.log("PASS phone layouts on unsupported managers and remote watch sessions");
+
+  {
+    const { page, frame, errors } = await setup(240, 1);
+    const clock = frame.locator(".wear-time time");
+    assert.equal(await frame.evaluate(() => window.wearScaleEnabled), false);
+    assert.doesNotMatch(await clock.textContent(), /[AP]M/);
+    await frame.evaluate(() => {
+      for (const scale of [0.8, -1]) {
+        window.dispatchEvent(
+          new CustomEvent("wear-environment-change", {
+            detail: { version: 1, scale, round: false, hourCycle: "h12" },
+          }),
+        );
+      }
+    });
+    assert.match(await clock.textContent(), /[AP]M/);
+    assert.equal(await frame.locator(".wear-frame").getAttribute("data-round"), "false");
+    assert.equal(
+      await frame
+        .locator(".wear-app")
+        .evaluate((el) => el.style.getPropertyValue("--wear-unit")),
+      "1.25px",
+    );
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log("PASS BakaSU page scaling, clock and environment updates");
+
   for (const [install, reason, locale, installTitle] of [
     [
       "incomplete",
