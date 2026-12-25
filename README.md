@@ -6,7 +6,7 @@ Hybrid Mount is a KernelSU and APatch meta-module. At boot it scans module files
 
 ## Installation
 
-Read the [usage notice](USAGE_NOTICE.md), then install the ZIP from [GitHub Releases](https://github.com/Hybrid-Mount/meta-hybrid_mount/releases) in the KernelSU or APatch manager. Use the volume keys to choose a default backend on first install. Upgrades preserve your configuration.
+Read the [usage notice](USAGE_NOTICE.md), then download the ZIP for your device architecture or choose `universal` from [GitHub Releases](https://github.com/Hybrid-Mount/meta-hybrid_mount/releases). Choose `_Wear` for Wear OS. Install the ZIP in the KernelSU or APatch manager. Use the volume keys to choose a default backend on first install. Upgrades preserve your configuration.
 
 ## Configuration
 

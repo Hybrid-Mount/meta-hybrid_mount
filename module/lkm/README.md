@@ -2,6 +2,7 @@
 
 This subtree contains the `nuke_ext4` Linux kernel module source and prebuilt
 Android/GKI variants used on APatch and other non-KernelSU environments.
+The arm64 and universal ZIPs include the prebuilt modules. All ZIPs ship the sources.
 KernelSU installation removes this entire subtree and uses only its supported
 `NukeExt4Sysfs` ioctl. Non-KSU installations retain it and attempt the exact
 matching prebuilt automatically for ext4 staging.

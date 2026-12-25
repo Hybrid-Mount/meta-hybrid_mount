@@ -23,33 +23,46 @@ API 35, while arm64, armv7, and x86_64 use API 26.
 Integrate `dev` into `main` and wait for **Build Hybrid Mount** to pass before
 tagging. The release workflow resolves the tag through `cargo xtask release-version`,
 builds all four Android binaries, and verifies the prebuilt VFS source digests.
-The official `KernelSU-Modules/tools/actions/module-release` action is pinned to a
-full commit SHA. It validates each ZIP and `module.yaml` with `dry-run: true`. The precheck pattern
-`*ount-*-*.zip` accepts normalized validator filenames and selects only the normal
-asset from previous releases, preserving the upstream versionCode downgrade guard. The existing
-release action then creates a draft and uploads the normal and Wear ZIPs. Before
-publishing, the workflow verifies both filenames, SHA256 digests and the exact two-asset layout,
-then publishes and checks `immutable: true`.
+The official `KernelSU-Modules/tools/actions/module-release` action checks both
+universal ZIPs against `module.yaml` in dry-run mode. The precheck pattern
+`*ount-*-*.zip` matches the validator's normalized filename and the normal
+universal asset in previous releases. The workflow checks the names and SHA-256
+digests of all nine uploaded assets before publishing the draft, then verifies
+`immutable: true`.
 
-The asset name remains `Hybrid-Mount-{version}-{commit_count}.zip`, for example
-`Hybrid-Mount-6.2.3-rc.3-2083.zip`. The catalog manifest matches `Hybrid-Mount-*.zip` (normal package only),
-and the workflow uses the verified original filename in `update.json`.
-The Wear asset is `Hybrid-Mount_Wear-{version}-{commit_count}.zip`, with arm64,
-armv7 and x86_64 userspace binaries and a dedicated watch WebUI. Its `module.prop` points
-to `update-wear.json`, which resolves to that Wear asset in the same release.
-Both flavors use module ID `hybrid_mount` and share backend configuration: they
-replace one another when installed. Switching flavors is a manual installation;
-subsequent manager updates preserve the selected flavor.
+## Building and selecting packages
 
-`cargo xtask build --release` builds both packages. Use `--flavor normal` or
-`--flavor wear` to build one locally. Frontend outputs and staging directories
-are isolated under `output/`; `WEBUI_FLAVOR=wear pnpm build` selects the Wear
-frontend when working directly in `webui/`. CI uploads both ZIPs together, validates
-the pair through `.github/scripts/package_artifacts.py`, and delivers both to
-Telegram with per-flavor captions. Release metadata sync writes both update files. Telegram notification runs after version sync
-so a notification failure cannot leave manager updates pointing at the previous release.
-Keep the existing self-hosted `updateJson`
-until catalog registration has completed.
+`cargo xtask build --release` produces the two universal ZIPs. Use `-t` or
+`--target` to select a single architecture and `--flavor normal` or
+`--flavor wear` to select just one interface. For example,
+`cargo xtask build --release -t arm64 --flavor wear` builds the arm64 watch ZIP.
+
+| Target | Normal | Wear |
+| --- | --- | --- |
+| `arm64`, `armv7`, `x86-64` (also `x86_64`) | Selected architecture | Selected architecture |
+| `riscv64` | RISC-V only | Unsupported |
+| `universal` (default) | All four architectures | arm64, armv7 and x86_64 |
+
+Each invocation compiles the selected binaries once for both interfaces. Only
+arm64 and universal packages include the prebuilt kernel modules. The filenames
+in `output/` use `x86_64` for x86 and the following patterns for each flavor.
+
+- `Hybrid-Mount_Normal-{version}-{commit_count}-{arch}.zip`
+- `Hybrid-Mount-{version}-{commit_count}-universal.zip`
+- `Hybrid-Mount_Wear-{version}-{commit_count}-{arch or universal}.zip`
+
+The catalog pattern `Hybrid-Mount-*.zip` selects the normal universal package.
+Manager updates follow `update.json` or `update-wear.json` to the respective
+universal ZIP, including after a single-architecture install. Both flavors share
+module ID `hybrid_mount` and configuration. Install the other flavor manually to
+switch interfaces.
+
+CI collects seven single-architecture ZIPs. Releases add both universal ZIPs.
+`.github/scripts/package_artifacts.py` validates the complete set before upload.
+With `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` configured,
+`Tools-cx-app/telegram-upload-bot@v0.3.0` sends development builds to topic 37
+and release builds to topic 6. Tag builds send the release message after the
+version sync to `dev`.
 
 For `v6.2.3`, `version=6.2.3` and `versionCode=602003999`, higher than
 `v6.2.3-rc.3` (`602003303`). Never move or reuse a published tag or replace its

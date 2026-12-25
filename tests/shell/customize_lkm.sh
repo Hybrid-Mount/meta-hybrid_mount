@@ -15,6 +15,13 @@ run_case() {
   expect_vfs="${6:-yes}"
   case_dir=$(mktemp -d)
   printf 'packageFlavor=normal\n' > "$case_dir/module.prop"
+  mkdir "$case_dir/binaries"
+  case "$arch_value" in
+    arm) target=armv7 ;;
+    x64) target=x86_64 ;;
+    *) target=$arch_value ;;
+  esac
+  printf '%s' "$target" > "$case_dir/binaries/hybrid-mount-$target"
   mkdir "$case_dir/lkm"
   mkdir -p "$case_dir/vfs/src" "$case_dir/vfs/binaries"
   : > "$case_dir/vfs/src/hybridmount.c"
@@ -27,11 +34,16 @@ run_case() {
     export MODPATH ARCH KSU APATCH
 
     ui_print() { :; }
-    abort() { exit 0; }
+    abort() { echo "$*" >&2; exit 1; }
+    # Stop after copying the binary, before the installer accesses /data/adb.
+    set_perm() { exit 0; }
 
     . "$ROOT_DIR/module/customize.sh"
   )
 
+  test "$(cat "$case_dir/hybrid-mount")" = "$target"
+  rm "$case_dir/hybrid-mount" "$case_dir/binaries/hybrid-mount-$target"
+  rmdir "$case_dir/binaries"
   if [ "$expect_lkm" = "yes" ]; then
     test -d "$case_dir/lkm"
     rmdir "$case_dir/lkm"
@@ -56,6 +68,7 @@ run_case() {
 run_case "KernelSU arm64" "true" "" "no"
 run_case "APatch arm64" "" "true" "yes"
 run_case "APatch armv7" "" "true" "yes" "arm" "no"
+run_case "APatch x86_64" "" "true" "yes" "x64" "no"
 run_case "APatch riscv64" "" "true" "yes" "riscv64" "no"
 
 for wear_arch in arm64 arm x64 riscv64; do
@@ -71,7 +84,7 @@ for wear_arch in arm64 arm x64 riscv64; do
     . "$ROOT_DIR/module/customize.sh"
   )
   case "$wear_arch:$message" in
-  arm64:*Binary\ not\ found* | arm:*Binary\ not\ found* | x64:*Binary\ not\ found*) ;;
+  arm64:*arm64\ or\ universal* | arm:*armv7\ or\ universal* | x64:*x86_64\ or\ universal*) ;;
   riscv64:*Wear\ package\ supports*) ;;
   *) echo "FAIL: Wear architecture gate: $wear_arch: $message" >&2; exit 1 ;;
   esac

@@ -14,7 +14,7 @@ whenToUse: 需要改 workflow、确认某个改动会不会触发或被门禁拦
 | 文件 | name | 触发 | 关键 job | PR 门禁 |
 | --- | --- | --- | --- | --- |
 | `lints.yml` | lints-check | push/PR **全分支**（无 paths 过滤）、dispatch | rust-lints、android-target-checks（matrix 4 目标）、webui-lints | 是 |
-| `build.yml` | Build Hybrid Mount | push/PR → `dev`（paths 白名单）、dispatch | build | 是 |
+| `build.yml` | Build Hybrid Mount | push → `dev`/`main`、PR → `dev`（paths 白名单）、dispatch | build（4 目标）→ collect | 是 |
 | `release.yml` | Release Hybrid Mount | push tag `v*.*.*`、dispatch | build → release（`needs: build`） | 否（tag 触发） |
 | `kernel-module.yml` | Build VFS kernel module | push/PR → `dev`（paths `module/vfs/**`）、dispatch（input `commit_binaries`） | build-module（DDK matrix 7 目标）→ package-binaries（needs） | 是 |
 | `dependency-audit.yml` | Dependency Audit | push/PR 全分支，paths 仅依赖清单 | cargo-audit、pnpm-audit | 是 |
@@ -23,8 +23,8 @@ whenToUse: 需要改 workflow、确认某个改动会不会触发或被门禁拦
 
 「是」= 会在 PR 上运行、失败即红。哪些 check 被仓库 ruleset 标为 required 属于仓库设置，**不在仓库文件中，需确认**。
 
-`build.yml` 的 paths 白名单：`src/**`、`Cargo.*`、`.cargo/**`、`module/**`、`webui/**`、`xtask/**`、`tools/notify/**`、`.github/workflows/build.yml`。
-`dependency-audit.yml` 的 paths：`Cargo.lock`、`Cargo.toml`、`.cargo/**`、`webui/pnpm-lock.yaml`、`webui/package.json`、`xtask/Cargo.toml`、`tools/notify/Cargo.toml`、它自己。
+`build.yml` 的 paths 白名单：`src/**`、`Cargo.*`、`.cargo/**`、`module/**`、`webui/**`、`xtask/**`、`.github/scripts/package_artifacts.py`、`.github/workflows/build.yml`。
+`dependency-audit.yml` 的 paths：`Cargo.lock`、`Cargo.toml`、`.cargo/**`、`webui/pnpm-lock.yaml`、`webui/package.json`、`xtask/Cargo.toml`、它自己。
 
 ## 会往仓库提交产物的 workflow
 
@@ -48,18 +48,18 @@ gh workflow run 'Build VFS kernel module' --ref dev -f commit_binaries=true
 
 1. `cargo xtask release-version "$RELEASE_TAG"` → `version` / `version_code` / `prerelease` 三行写进 `$GITHUB_OUTPUT`，同时校验 semver（非法 tag 在任何构建前就失败）。仅在 `refs/tags/` 下执行。
 2. `sh tests/shell/vfs_sources_digest.sh`：tag 可指向任意 commit，所以发布前再挡一次源码/产物漂移。
-3. `sed` 把 version 写进 `Cargo.toml` 并反查；`cargo xtask build --release` 默认生成普通版和 Wear 双包，上传 artifact（固定名 `package`）。
-4. release job 下载双包，用 `package_artifacts.py` 验证 flavor、版本、架构、更新渠道及哈希；生成 changelog。
-5. 仅 tag：两个包分别官方 dry-run precheck；原文件名上传同一个 draft，`release-assets.cjs` 检查恰好两个已上传附件与各自 SHA256 后发布并验证 immutable。
-6. 分别 `cargo xtask update-json <tag> <version_code> <zip_url>`，Wear 加 `--flavor wear`；保存两个 JSON 到 /tmp，再同步回 dev。
-7. 同步完成后，将两个包交给预编译 `hybrid-mount-notify`，topic 6。每个附件有版本类型和架构文案，长 commit 截断时仍保留类型。
+3. 将 tag 版本写入 `Cargo.toml`。矩阵按四个架构与 `universal` 执行 `cargo xtask build --release -t <target>`，分别上传 `package-<target>`。
+4. release job 汇总 7 个分包与 2 个通用包，用 `package_artifacts.py packages --target all` 校验版本、架构、更新渠道和修订号，记录所有 SHA256 并生成 changelog。
+5. 仅 tag 构建对两个通用包执行官方 dry-run precheck，将所有包上传到同一份草稿。`release-assets.cjs` 检查 9 个附件的名称和 SHA256 后发布并验证 immutable。
+6. 通过 `cargo xtask update-json` 将 `update.json` 和 `update-wear.json` 分别指向普通版和 Wear 通用包，随后同步回 dev。
+7. `Tools-cx-app/telegram-upload-bot@v0.3.0` 上传 `packages/*.zip`，`topic_id` 为 6。
 
-普通包 `Hybrid-Mount-<version>-<commit_count>.zip`，Wear 包 `Hybrid-Mount_Wear-<version>-<commit_count>.zip`。两包共用模块 ID，更新地址分别为 `update.json`、`update-wear.json`。build.yml 的日常产物及 topic 37 通知同样包含双包；main 构建仍只预热，不通知。通知工具源码指纹变化自动淘汰旧可复用 bot artifact。
+日常构建的 collect job 用 `--target split` 校验 7 个架构分包。dev 构建发送到话题 37，main 预热和 PR 跳过通知。
 
 versionCode 换算：`(major*100000 + minor*1000 + patch) * 1000 + 槽位`；正式版槽位 `999`，预发布槽位 = stage 序号 ×100 + number，stage 固定顺序 `alpha` → `beta` → `rc`，number 取 1–99。所以 `v6.2.1-rc.1` = 602001301 **低于** `v6.2.1` = 602001999。带 `+build` 元数据、非 semver、patch 前导零、未列出的 stage 一律被 `release-version` 拒绝。
 `workflow_dispatch` 触发时没有 tag：版本解析、写版本、`update-json`、建 release、同步回 dev 全部跳过，只构建 + 发通知。
 
-缓存策略（tag 发布不再全量冷编译）：一次 run 只能命中「自身 ref + 默认分支」的缓存，默认分支是 `main`。`build.yml` 现在在 `dev` 与 `main` 上都跑（`on.push.branches` 加了 `main`；预热 run 不发通知，`Notify Telegram` 的 `if` 带 `github.ref != 'refs/heads/main'`），它在 `main` 上的那一次是发布唯一的预热来源——`lints.yml` 虽然也在默认分支上写缓存，但它跑的是 `cargo check`（只产元数据、debug profile），推不出 release profile 的 codegen。因此 `release.yml` 的 build job 用 `shared-key: build`（= `build.yml` 的 job id，取代自动的 job-key）复用这条释放链，`Resolve the release tag` 的 63 s 冷编译由此消除；release job 只跑 `cargo xtask notify`/`update-json` 这类宿主命令，仍旧用 `shared-key: rust-lints` 蹭 `lints.yml` 更小的宿主缓存（替掉它原来 54 s 的冷编译），不必拉 build job 那份四架构缓存。三个 workflow 都必须保留 workflow 级 `CARGO_TERM_COLOR: always`（`build.yml` 原本没有，是这次补上的），否则 key 对不上、退回前缀回退或直接 `No cache found.`。rust-cache@v2 的键是 `{prefix-key}-{shared-key 或 job}-{os}-{arch}-{sha1(rustc 版本 + 所有 CARGO/CC/CFLAGS/CXX/CMAKE/RUST* 环境变量)}-{sha1(依赖清单)}`，所以两边环境变量必须逐个一致，否则 key 永远对不上、只剩前缀回退；反过来 `Cargo.toml` 的 `package.version` 在哈希前被归一化成 `0.0.0`、`Cargo.lock` 里的 path 包被过滤，所以「写 tag 版本」的 `sed` 不影响 key。`build.yml` 另补了 pnpm store 缓存：key 与 `webui-lints` 相同，`cargo xtask build` 里的 `pnpm install --frozen-lockfile` 不再每次重下依赖。
+`build.yml` 在 `main` 预热 `build-<target>` 缓存。`release.yml` 按目标恢复对应缓存，通用包复用 `build-arm64`，发布阶段的 `update-json` 复用 `rust-lints`。三个工作流使用相同的 `CARGO_TERM_COLOR: always` 以匹配工具链哈希，前端按 `webui/pnpm-lock.yaml` 复用 pnpm store。
 
 riscv64 的 std 必须单独缓存，rust-cache 永远兜不住它：`riscv64-linux-android` 是 Tier 3、没有可下载的 std（`rustup target list --toolchain nightly` 里根本没有它），所以 `rust-toolchain.toml` 必须留 `rust-src`、`xtask/src/main.rs` 必须用 `-Z build-std=std,panic_abort`，标准库只能在 `target/riscv64-linux-android/{release,debug}` 里现场编。而 rust-cache 的 `cleanup.ts` 只保留 `cargo metadata` 里的包，`core`/`std`/`alloc`/`panic_abort`/`compiler_builtins` 都不在其中，于是每次都在写归档前把 sysroot 从 `deps/` 与 `.fingerprint/` 删掉——**即使日志显示 `full match: true` 也照删**（run 36726042842 实测：缓存完全命中后仍重编 core/std 约 58 s，而 aarch64/armv7/x86_64 与 workspace crate 全部复用）。`cache-targets`/`cache-all-crates`/`cache-directories` 都改不了这个行为：清理只走 workspace target 目录与 `CARGO_HOME`，路径只要在 `target/` 之内就一定会被剪掉。因此 `build.yml` 用独立的 `actions/cache/restore@v6` + `actions/cache/save@v6` 直接缓存 `target/riscv64-linux-android`，key = `riscv64-sysroot-${runner.os}-${rustc -vV 经 sha256 取前 16 位}-${hashFiles('Cargo.lock', 'xtask/src/main.rs')}`（用 `restore-keys` 前缀回退）。key 里的 toolchain 身份片段是必需的：`channel = "nightly"` 不锁日期，rustc 每晚都在变，而缓存条目一经写入不可覆盖，key 里不带 rustc 版本就会永久命中一个过期的 sysroot。两条缓存步骤都带 `continue-on-error: true`，缓存出问题不能挡住构建；save 只在非 PR 上执行（`steps.riscv64-sysroot.outputs.cache-primary-key != ''` 同时保证 restore 步骤没跑成时不 save）。`release.yml` 的 build job 也插入了同样的 `actions/cache/restore@v6`（key 与 `build.yml` 逐字一致，`continue-on-error: true`）但**故意不写 save**：在 tag ref 上写进去只有重跑同一个 run 读得到，纯占预算；它同时补了 pnpm store 缓存步骤（key 与 `build.yml`/`webui-lints` 同形状），因为 `cargo xtask build` 里的 `pnpm install --frozen-lockfile` 之前每次发布都重下依赖。发布顺序因此固定：先合并 `dev` → `main`，等 `main` 的 Build run 变绿再打 tag；顺序反了不会构建出错，但 tag run 会抢在预热写缓存之前启动，退回全量冷编译。
 
@@ -99,7 +99,7 @@ cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warni
 sh tests/shell/vfs_sources_digest.sh tests/shell/vfs_setup.sh tests/shell/customize_lkm.sh tests/shell/boot_lock.sh
 node .dsh/validate-skills.mjs      # lints.yml: Validate DSH skills
 cargo xtask release-version v6.2.1-rc.1     # 版本/versionCode/预发布判定，与 CI 同一条命令
-cargo xtask build --ci                      # 等价 build.yml 的构建（需 NDK 与 pnpm）
+cargo xtask build --ci -t arm64             # 对应 build.yml 的 arm64 任务（需 NDK 与 pnpm）
 ```
 
 只能靠 CI：`rust-lints` 的 `--cap-add SYS_ADMIN --security-opt apparmor=unconfined` 容器语义（回滚测试要私有命名空间与 tmpfs 挂载）、riscv64 的 `-Z build-std` 矩阵项（本地只能近似）、DDK 七目标的 docker 编译、Telegram 通知、`git-cliff` 与 `action-gh-release` 的发布动作、Dependabot。

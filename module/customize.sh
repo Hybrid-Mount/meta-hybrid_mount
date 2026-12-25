@@ -36,6 +36,12 @@ esac
 
 ui_print "- Device Architecture: $ARCH"
 
+BIN_SOURCE="$MODPATH/binaries/$BIN_FILE"
+BIN_TARGET="$MODPATH/hybrid-mount"
+if [ ! -f "$BIN_SOURCE" ]; then
+  abort "! Binary not found for $ARCH. Install the ${BIN_FILE#hybrid-mount-} or universal ZIP."
+fi
+
 if [ "$KSU" = "true" ]; then
   # KernelSU provides the supported nuke-ext4-sysfs ioctl. Do not retain an
   # ABI-dependent compatibility LKM on KernelSU installations.
@@ -54,12 +60,6 @@ if [ "$ARCH" = "arm64" ]; then
 else
   rm -rf "$MODPATH/vfs/binaries"
   ui_print "- $ARCH: omitted aarch64-only VFS modules"
-fi
-
-BIN_SOURCE="$MODPATH/binaries/$BIN_FILE"
-BIN_TARGET="$MODPATH/hybrid-mount"
-if [ ! -f "$BIN_SOURCE" ]; then
-  abort "! Binary not found in this zip!"
 fi
 
 ui_print "- Installing binary..."
