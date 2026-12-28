@@ -4,32 +4,31 @@
 .gitattributes[FV5T]: F:固定 shell、AOCI Volume 和内核摘要输入的 LF，保留 ko 二进制原始字节 | R:code:tests/shell/vfs_sources_digest.sh | A:- | S:-
 .gitignore[FV4T]: F:排除 Rust、WebUI、内核构建产物、本机诊断和宿主接入文件 | R:code:.codex/config.toml | A:- | S:-
 AGENTS.md[SQ5S]: F:定义 AOCI 的模型证据、Overview 验证、批次收尾与恢复规则 | R:- | A:AOCI 仓库接入约定 | S:专门任务顺序由实时 Guide 决定
-CLAUDE.md[SQ5S]: F:规定代码审阅、平台隔离、内核模块加载与熔断、构建发布和验证入口 | R:code:Cargo.toml,code:.dsh/skills/hybrid-mount-overview/SKILL.md | A:- | S:规划之前决定 VFS 可用性，真机行为需要设备证据
+CLAUDE.md[SQ5S]: F:规定项目验证、挂载规划、平台隔离、内核模块加载保护与分包发布流程 | R:code:Cargo.toml,code:.github/workflows/release.yml,code:src/platform/sys/lkm.rs | A:- | S:规划前确认 VFS 可用性，合并到 main 后等待缓存预热再打标签
 CONTRIBUTING.md[SQ4T]: F:规定双平台问题模板、日志脱敏、以 dev 为基础的贡献流程和改动验证要求 | R:code:USAGE_NOTICE.md,code:docs/README_ZH.md,code:THIRD_PARTY.md | A:- | S:-
-Cargo.toml[FV7T]: F:定义主程序与工具工作区、Rust 版本元数据、Lua 和平台依赖以及发布优化 | R:code:xtask/Cargo.toml,code:tools/notify/Cargo.toml,code:src/main.rs | A:hybrid-mount | S:主包继承禁止 unwrap 等调用的工作区 lint，Lua 5.5 随源码构建，发布时移除符号表
+Cargo.toml[FV7T]: F:定义主程序与 xtask 工作区、Rust 2024 元数据、Lua 5.5 与 ELF 解析及平台依赖和发布配置 | R:code:xtask/Cargo.toml,code:src/main.rs | A:hybrid-mount | S:主包继承禁止 unwrap、expect 等调用的工作区 lint，mlua 随源码编译 Lua 5.5，Linux/Android 独有依赖按目标平台隔离，发布时剥离 ELF 符号表
 LICENSE[SG3L]: F:收录主仓库在 GPL 第三版下的版权、复制、修改与分发条件 | R:- | A:- | S:-
-README.md[SB5T]: F:介绍安装、分层路径规则、VFS 严格模式和 Lua 自定义挂载入口 | R:code:module/config.toml,code:module/vfs/README.md,code:docs/VFS_CLI.md | A:- | S:-
+README.md[SB5T]: F:介绍安装、手机与手表共用包、分层路径规则、VFS 严格模式、Lua 5.5.1 自定义挂载及组件许可证 | R:code:module/config.toml,code:module/vfs/README.md,code:module/lkm/README.md,code:docs/VFS_CLI.md | A:- | S:手机与手表共用同一 ZIP 并由 BakaSU 区分本地与远程布局，旧版 _Wear 包用户需手动覆装一次通用包以恢复更新
 THIRD_PARTY.md[SG4T]: F:记录 NoMount、Magic Mount、Mountify 与随附开发指南的来源、改编范围和分发许可 | R:code:module/vfs/src/PROVENANCE,code:module/lkm/README.md,code:LICENSE | A:- | S:WebUI 的 StatusCard 保留上游 GPL 许可
 USAGE_NOTICE.md[SR4T]: F:说明模块对系统挂载行为的影响及异常时禁用或卸载后重启的恢复路径 | R:code:README.md | A:- | S:-
 changelog.md[SV4L]: F:按版本汇总正式与候选发布的功能、修复及其他提交说明，为两个更新渠道提供更新日志 | R:code:cliff.toml,code:.github/workflows/release.yml,code:update.json,code:update-wear.json | A:- | S:-
 cliff.toml[FV4T]: F:配置 git-cliff 的标签和提交分组、清理规则及预发布警示 | R:code:.github/workflows/release.yml,code:changelog.md | A:- | S:-
 clippy.toml[FQ3T]: F:为测试代码启用 Clippy 的 expect 和 unwrap 测试例外 | R:code:Cargo.toml | A:- | S:-
-module.yaml[FV4T]: F:声明 KernelSU 模块目录中的稳定 ID、版本之外的目录元数据及最低 API | R:code:docs/KERNELSU_MODULES.md,code:README.md | A:- | S:-
+module.yaml[FV4T]: F:声明 KernelSU 模块目录中的稳定 ID、四架构兼容性、最低 API 26 及通用包发布匹配模式 | R:code:docs/KERNELSU_MODULES.md,code:README.md | A:- | S:目录发布匹配仅选 Hybrid-Mount-*-universal.zip，清单最低 API 为 26 但 riscv64 实际需 API 35
 rust-toolchain.toml[FV4T]: F:选择 nightly Rust 工具链并提供格式、lint 和自建 Android 标准库所需组件 | R:code:xtask/src/main.rs | A:- | S:riscv64 没有预编译标准库，保留 rust-src
-update-wear.json[FV5T]: F:为穿戴版模块提供版本名、版本码、Wear 专用安装包和更新日志地址 | R:code:xtask/src/main.rs,code:.github/workflows/release.yml,code:update.json | A:version,versionCode,zipUrl,changelog | S:两种包共用版本码，穿戴版下载地址使用带 _Wear 的原始附件名
 update.json[FV5T]: F:向普通版模块更新客户端提供正式版本、版本码、普通 ZIP 地址和共享更新日志 | R:code:xtask/src/main.rs,code:.github/workflows/release.yml,code:update-wear.json | A:version,versionCode,zipUrl,changelog | S:普通版与穿戴版更新清单分开，日志均指向 dev 分支
 
 ===/<repository>/.cargo/===
 config.toml[FV4T]: F:将 cargo xtask 映射到工作区 xtask 包的 Cargo 运行入口 | R:code:xtask/Cargo.toml | A:cargo xtask | S:-
 
 ===/<repository>/.dsh/skills/hm-build-release/===
-SKILL.md[SV5T]: F:说明普通与 Wear 双包构建、版本校验、更新渠道及发布通知流程 | R:code:xtask/src/main.rs,code:.github/workflows/release.yml | A:- | S:正式版版本码高于同版本预发布；Wear 构建 arm64、armv7、x86_64
+SKILL.md[SV5T]: F:说明架构分包与通用包构建、版本编码、发布校验及通知流程 | R:code:xtask/src/main.rs,code:.github/workflows/release.yml | A:- | S:目录只匹配带 universal 后缀的通用包，正式版版本码高于同版本预发布
 
 ===/<repository>/.dsh/skills/hm-ci/===
-SKILL.md[SV5S]: F:解释 Actions 的触发、权限、双包交付、缓存及内核产物回写 | R:code:.github/workflows/build.yml,code:.github/workflows/release.yml | A:- | S:tag 读取 main 预热的发布缓存；VFS 源码与产物刷新间的摘要失败须按最终 tip 判断
+SKILL.md[SV6S]: F:梳理七个工作流的触发范围、产物回写、缓存复用和权限约束 | R:code:.github/workflows/build.yml,code:.github/workflows/release.yml,code:.github/workflows/kernel-module.yml | A:- | S:主分支构建预热发布缓存，VFS 源码与预编译件的刷新分两次提交
 
 ===/<repository>/.dsh/skills/hm-module-scripts/===
-SKILL.md[SW5T]: F:说明安装与启动钩子、软重启清理和内核接入脚本的调用时机及验证方法 | R:code:module/customize.sh,code:module/vfs/setup.sh | A:- | S:配置种子只供首次安装，加载熔断由 Rust 管理
+SKILL.md[SQ5T]: F:规定模块安装、启动与卸载脚本的平台裁剪、退出码和自测约束 | R:code:module/customize.sh,code:module/metainstall.sh | A:- | S:KernelSU 删除 nuke 模块，arm64 仍保留 VFS 预编译件
 
 ===/<repository>/.dsh/skills/hm-mount-safety-review/===
 SKILL.md[SR5T]: F:审查挂载调用、只读输入、暂存资源和失败回滚的完整性 | R:code:src/pipeline.rs,code:src/errors.rs | A:- | S:回滚按创建逆序清理资源，并保留供 WebUI 查询的失败快照
@@ -53,7 +52,7 @@ SKILL.md[SQ5S]: F:汇总本地 Rust、Android、Shell、LKM 与 WebUI 检查并�
 SKILL.md[SB5S]: F:梳理 VFS 用户态控制、协议、内核集成、加载保护和预编译验证路径 | R:code:src/mount/vfs/protocol.rs,code:module/vfs/src/PROVENANCE,code:docs/VFS_CLI.md | A:- | S:规划前探测并尝试加载，规划器会将不可用的 VFS 规则降为忽略
 
 ===/<repository>/.dsh/skills/hm-webui/===
-SKILL.md[SU5T]: F:介绍 WebUI 开发命令、设备桥接、CLI 数据交换及构建时注入 | R:code:src/cli/mod.rs,code:webui/package.json,code:webui/vite.config.ts | A:- | S:JSON 独占标准输出，诊断走日志
+SKILL.md[SU5T]: F:说明 WebUI 开发命令、管理器 JSON 通信和构建注入 | R:code:webui/src/lib/wearLayout.ts,code:xtask/src/main.rs | A:- | S:仅手表本地检测严格返回 true 时启用手表布局
 
 ===/<repository>/.dsh/skills/hybrid-mount-overview/===
 SKILL.md[SB5T]: F:串联只读扫描、探测、规划、三后端执行、回滚与状态提交的代码入口 | R:code:src/framework/boot/mod.rs,code:src/cli/mod.rs,code:src/framework/plan/mod.rs | A:- | S:所有暂存写入运行目录，执行器接收已裁决冲突的计划
@@ -465,31 +464,27 @@ config.yml[FU3T]: F:关闭空白 issue，并把一般讨论与使用咨询引向
 feature_request.yml[FW3T]: F:以标准表单收集功能需求及其预期行为供 issue 审核 | R:code:.github/scripts/issue-policy.cjs | A:- | S:-
 
 ===/<repository>/.github/===
-dependabot.yml[FV4T]: F:按 Cargo、WebUI npm 和 Actions 分组安排 Dependabot 更新并投向 dev | R:- | A:- | S:-
+dependabot.yml[FV4T]: F:配置 Cargo 与 WebUI 周更和 Actions 月更的分组及 dev 目标分支 | R:code:webui/package.json,code:Cargo.toml | A:- | S:因 lint 兼容问题忽略 TypeScript 大版本升级
 
 ===/<repository>/.github/scripts/===
 issue-policy.cjs[AW6M]: F:解析和验证双语 issue 表单并维护标签、机器人评论及政策关闭状态 | R:code:.github/workflows/auto-label.yml,code:.github/workflows/auto-blacklist-pr.yml | A:validateIssue,enforceIssuePolicy,acceptedBlacklistIssue | S:重新打开前必须验证关闭原因、机器人身份和带标记的评论
 issue-policy.test.cjs[TW5M]: F:测试 issue 验证、报告修正后的恢复、真实表单解析和黑名单工作流入口 | R:code:.github/scripts/issue-policy.cjs | A:node:test | S:-
-notify-artifact.cjs[IS6T]: F:按通知程序源码哈希寻找可重用 artifact，并核对产物与来源运行身份 | R:code:.github/workflows/notify-tool.yml | A:findArtifact | S:只接受指定 workflow 及可信同仓来源的有效产物
-notify-artifact.test.cjs[TS5T]: F:测试通知产物匹配、过期过滤、工作流信任与 API 失败路径 | R:code:.github/scripts/notify-artifact.cjs | A:node:test | S:-
-notify_source.py[XV5T]: F:对通知工具工作区源码和锁文件中的传递依赖计算构建身份 | R:code:tools/notify/Cargo.toml,code:.github/workflows/notify-tool.yml | A:fingerprint | S:-
-package_artifacts.py[XV6T]: F:校验普通与 Wear 双 ZIP 的身份、架构、版本和更新渠道并输出摘要路径 | R:code:xtask/src/main.rs,code:.github/workflows/build.yml | A:inspect_packages,--github-output | S:必须恰好两包且版本与来源修订相同；Wear 仅含 arm64、armv7、x86_64
-release-assets.cjs[DV6T]: F:在正式发布前校验当前 tag 草稿的普通和 Wear 附件身份及摘要 | R:code:.github/workflows/release.yml | A:validateReleaseAssets | S:只接受恰好两个名称不同且状态为 uploaded 的附件；预期摘要必须逐件匹配
-release-assets.test.cjs[TV5T]: F:测试双附件发布校验的顺序兼容以及缺失、重复、篡改和错误草稿拒绝 | R:code:.github/scripts/release-assets.cjs | A:node:test | S:-
+package_artifacts.py[XV7S]: F:校验单目标、四个架构分包或完整五包的文件名、模块身份、二进制组成及版本，输出附件摘要与通用包信息 | R:code:xtask/src/main.rs,code:.github/workflows/release.yml,code:.github/workflows/build.yml | A:inspect_packages,--target,--github-output | S:仅单独验证通用包时允许缺少 packageTarget 的旧包，成组验证要求版本、版本码和来源修订一致
+release-assets.cjs[XV7T]: F:发布前核对当前标签的草稿及五个已上传附件的唯一名称、状态与 SHA256 | R:code:.github/workflows/release.yml,code:.github/scripts/package_artifacts.py | A:validateReleaseAssets | S:-
+release-assets.test.cjs[TV5T]: F:验证草稿附件顺序无关，拒绝重复、缺失、额外、未完成或摘要不符的包及错误发布身份 | R:code:.github/scripts/release-assets.cjs | A:- | S:-
 
 ===/<repository>/.github/workflows/===
 auto-blacklist-pr.yml[OW5T]: F:验证黑名单 issue 后从 dev 构造增补默认黑名单的自动 PR | R:code:.github/scripts/issue-policy.cjs,code:module/module_blacklist.toml | A:issue 事件 | S:-
 auto-label.yml[OW4T]: F:在 issue 新建、编辑或重开时串行应用表单、标签和关闭策略 | R:code:.github/scripts/issue-policy.cjs | A:issue 事件 | S:-
-build.yml[OV6M]: F:构建校验普通与 Wear 双包，上传产物并复用通知工具发送开发构建通知 | R:code:xtask/src/main.rs,code:.github/scripts/package_artifacts.py,code:.github/workflows/notify-tool.yml | A:push,pull_request,workflow_dispatch | S:main 构建仅预热发布缓存，不发送通知；通知仅在双包身份校验后执行
-dependency-audit.yml[OQ5T]: F:在依赖变更及手动运行时执行 Cargo 和 WebUI 依赖审计 | R:code:Cargo.lock,code:webui/package.json | A:pull_request,push,workflow_dispatch | S:Rust 审计直接使用 CLI 退出码，不依赖写入 Checks API
+build.yml[OV6M]: F:按四个 Android 架构构建并校验分包，汇总上传并按分支发送 Telegram 通知 | R:code:xtask/src/main.rs,code:.github/scripts/package_artifacts.py | A:push,pull_request,workflow_dispatch | S:主分支预热发布缓存，主分支和 PR 跳过通知，RISC-V 标准库单独缓存
+dependency-audit.yml[OQ5T]: F:在依赖变更或手动触发时分别审计 Cargo 锁文件与 WebUI 的 pnpm 依赖 | R:code:Cargo.toml,code:webui/package.json | A:push,pull_request,workflow_dispatch | S:以命令退出状态适配只读 PR 令牌
 kernel-module.yml[OV6S]: F:在 DDK 矩阵构建 VFS 模块、生成并校验两类摘要，按事件条件刷新预编译文件 | R:code:module/vfs/src/Makefile,code:tests/shell/vfs_sources_digest.sh | A:workflow_dispatch commit_binaries | S:-
-lints.yml[OQ6M]: F:运行工作区检查、内核宿主夹具、预编译摘要、Android 交叉检查和普通及 Wear 前端测试 | R:code:tests/shell/vfs_sources_digest.sh,code:webui/package.json,code:.dsh/validate-skills.mjs | A:pull_request,push,workflow_dispatch | S:仅随包存在预编译模块时核对其文件摘要，Wear 交互在 Chromium 验证
-notify-tool.yml[OV5T]: F:按源码身份复用可信的通知程序产物，未命中则在 stable 下测试并构建 musl 二进制 | R:code:.github/scripts/notify-artifact.cjs,code:.github/scripts/notify_source.py | A:workflow_call artifact-id,run-id | S:-
-release.yml[OV7M]: F:构建并预检普通与 Wear 两包，校验草稿附件后发布，生成更新元数据并同步 dev | R:code:xtask/src/main.rs,code:.github/scripts/release-assets.cjs,code:.github/scripts/package_artifacts.py | A:tag,workflow_dispatch | S:发布和版本回写以 tag 引用为条件，发布后检查不可变状态
+lints.yml[OQ7M]: F:运行议题策略与包校验测试、Rust 和脚本检查、内核产物溯源、Android 交叉检查及前端和手表浏览器测试 | R:code:.github/scripts/package_artifacts.py,code:.github/scripts/release-assets.test.cjs,code:webui/package.json | A:push,pull_request,workflow_dispatch | S:-
+release.yml[OV7M]: F:汇总四个架构包和通用包，预检通用包并核对五个草稿附件，发布后验证不可变状态并回写版本与更新信息 | R:code:xtask/src/main.rs,code:.github/scripts/release-assets.cjs,code:.github/scripts/package_artifacts.py | A:workflow_dispatch,push | S:只有标签触发发布与版本回写，更新地址使用通用包
 
 ===/<repository>/docs/===
 ARCHITECTURE.md[SB6T]: F:说明目录 whiteout 的规划、Lua 回调与挂载顺序、设备 CLI 输入输出及分区降级诊断 | R:code:src/cli/mod.rs,code:src/framework/plan/mod.rs,code:src/framework/extension/core.rs,code:src/framework/scan/partitions/mod.rs | A:- | S:普通 .remove 优先于 .replace，先按逻辑路径匹配 ignore 再检查分区保护。API 1 全局请求与常规模块共享启动事务，执行失败一并回滚
-KERNELSU_MODULES.md[SV5T]: F:说明目录注册、普通和 Wear 双包发布、版本与独立更新渠道 | R:code:module.yaml,code:.github/workflows/release.yml | A:- | S:两包共用模块 ID，目录匹配仅选普通包；Wear 支持 arm64、armv7、x86_64
+KERNELSU_MODULES.md[SV5T]: F:说明 KernelSU 模块目录注册、四架构分包与通用包构建发布校验、统一 WebUI 穿戴切换及版本规则 | R:code:module.yaml,code:.github/workflows/release.yml,code:.github/scripts/package_artifacts.py | A:- | S:仅 arm64 与 universal 包内含预编译内核模块，riscv64 二进制使用 API 35；预检仅传入通用包，已发布标签不可移动或复用
 README_ES.md[SL3S]: F:向西语用户介绍 ZIP 安装、按路径选择挂载方式、Lua 全局挂载与模块子树改写，以及 VFS 内核接入和诊断 | R:code:module/vfs/setup.sh,code:docs/VFS_CLI.md | A:- | S:-
 README_FR.md[SL3S]: F:提供法语安装和配置指南，解释挂载规则优先级、ext4 兼容模块、Lua 扩展及 VFS 提供程序探测 | R:code:module/lkm/README.md,code:module/vfs/README.md | A:- | S:-
 README_ID.md[SL3S]: F:以印尼语示例说明模块和路径规则、Lua 脚本部署、VFS 启动降级与运行时命令，并列出反馈材料 | R:code:docs/VFS_CLI.md,code:USAGE_NOTICE.md | A:- | S:-
@@ -499,7 +494,7 @@ README_RU.md[SL3S]: F:面向俄语用户说明模块安装、规则冲突、Lua 
 README_TR.md[SL3S]: F:以土耳其语解释 OverlayFS 存储选项、模块级默认值与路径覆盖、Lua 挂载请求、VFS 编译和命令行管理 | R:code:module/vfs/setup.sh,code:docs/VFS_CLI.md | A:- | S:-
 README_UK.md[SL3S]: F:为乌克兰语用户说明安装与升级、按模块和路径混用后端、Lua 配置及 VFS 模块加载失败时的处理 | R:code:module/vfs/README.md,code:docs/VFS_CLI.md | A:- | S:-
 README_VI.md[SL3S]: F:提供越南语入门说明，示范规则配置与 Lua 脚本放置，介绍 VFS 内核集成、只读诊断和运行时管理 | R:code:module/vfs/setup.sh,code:docs/VFS_CLI.md | A:- | S:-
-README_ZH.md[SL4T]: F:简体中文安装与配置入口，以 hosts 文件演示路径优先级，说明 VFS 严格模式及 Lua 两版 API 的作用范围 | R:code:module/config.toml,code:docs/ARCHITECTURE.md,code:docs/RUNTIME.md,code:docs/VFS_CLI.md | A:- | S:-
+README_ZH.md[SL4T]: F:简体中文安装与配置入口，说明手机手表共用包、路径优先级、VFS 严格模式、Lua 5.5.1 两版 API 及各组件许可证 | R:code:module/config.toml,code:docs/ARCHITECTURE.md,code:docs/RUNTIME.md,code:docs/VFS_CLI.md | A:- | S:旧版 _Wear 包用户需手动安装一次新版通用包后方可恢复管理器自动更新
 README_ZH_TW.md[SL3S]: F:繁体中文使用指南，讲解三种后端混用、Lua 全局回调和模块路径选择、VFS 自动加载与内建集成 | R:code:module/vfs/README.md,code:docs/VFS_CLI.md | A:- | S:-
 RUNTIME.md[SR6S]: F:定义启动、纯 VFS 模块热操作及 KernelSU 软重启共享的锁与所有权账本，说明清理校验和故障恢复条件 | R:code:src/framework/runtime/ledger.rs,code:src/framework/runtime/hot.rs,code:module/emulated-soft-reboot.sh | A:- | S:热重载复用启动时保存的 API 2 编辑，卸载模块保留 API 1 全局效果。中断于 applying 或回滚未能验证时需物理重启
 VFS_CLI.md[SB6M]: F:记录设备 VFS 命令、规则与隔离 UID 的适用范围、熔断恢复、NoMount 协议差异、JSON 回读及退出码 | R:code:src/cli/vfs/mod.rs,code:src/mount/vfs/backend.rs,code:src/mount/vfs/protocol.rs,code:src/mount/vfs/control.rs | A:- | S:NoMount 24 仅在只读版本探测确认多页后启用 64 KiB 传输。写入前检查全部批次，内核报错仍可能部分生效，confirmed 仅表示回读符合请求
@@ -512,9 +507,10 @@ VFS_CLI.md[SB6M]: F:记录设备 VFS 命令、规则与隔离 UID 的适用范�
 2026-11-06-vfs-uid-directory.md[SR5T]: F:记录隔离规则变化后已持有代理目录读取的原生路径回退修复及验证 | R:code:module/vfs/src/hybridmount.c | A:- | S:原生回退资源独立于模块源引用，并与对象生命周期配套
 
 ===/<repository>/module/===
+LUA-LICENSE.txt[SV2T]: F:随模块包分发的 Lua 5.5.1 与 mlua、rlua 第三方 MIT 许可证及版权声明 | R:code:Cargo.toml | A:- | S:-
 boot-completed.sh[OR3T]: F:开机完成后尝试移除旧版本信号量目录，清理失败不影响启动结果 | R:- | A:- | S:-
 config.toml[FC5T]: F:为新安装提供模块源目录、后端、存储和附加分区的配置种子 | R:code:src/config.rs,code:module/customize.sh | A:- | S:-
-customize.sh[OV6S]: F:验证根管理器和包架构，安装设备对应的可执行文件，初始化 Lua 目录、默认配置及黑名单，首次配置时用音量键选择后端 | R:code:module/config.toml,code:module/module_blacklist.toml | A:- | S:KernelSU 安装移除 ext4 兼容 LKM，arm64 仍保留 VFS 预编译模块。跳过 Lua 符号链接，已有配置时跳过选择向导
+customize.sh[OV6S]: F:验证根平台和四架构二进制，裁剪不适用内核模块，安装可执行文件并初始化 Lua 目录、默认配置、黑名单及首次音量键向导 | R:code:module/config.toml,code:module/module_blacklist.toml | A:- | S:KernelSU 安装删除 lkm 目录；非 arm64 删除 vfs/binaries 但各平台均保留 vfs/src；lua 为符号链接时跳过创建，已有 config.toml 时跳过向导
 emulated-soft-reboot.sh[OR4T]: F:把 ksud 的软重启阶段交给相邻 Hybrid Mount 二进制清理运行期资源 | R:code:src/runtime/mod.rs | A:runtime prepare-reboot | S:-
 metainstall.sh[OW6T]: F:调用管理器安装普通模块并将 system 下必要分区以顶层符号链接暴露 | R:code:xtask/src/main.rs | A:install_module,handle_partition,mark_replace | S:已有布局不移动或复制，两个动态安装钩子需要保留
 metamount.sh[OW4T]: F:将模块管理器的 metamount 启动阶段直接转交给相邻 Hybrid Mount 二进制 | R:code:src/boot_hook.rs | A:boot metamount | S:-
@@ -523,7 +519,7 @@ post-mount.sh[OW4T]: F:将模块管理器的 post-mount 阶段直接转交给相
 uninstall.sh[OR4T]: F:卸载时清理本模块的运行目录并返回成功，模块源目录由管理器处置 | R:- | A:- | S:-
 
 ===/<repository>/module/lkm/===
-README.md[SB4T]: F:说明 ext4 兼容内核模块的来源、设备匹配与 KernelSU ioctl 分流 | R:code:module/lkm/src/nuke.c,code:src/sys/nuke.rs | A:- | S:-
+README.md[SB4T]: F:说明 ext4 兼容内核模块来源、GPL-2.0 许可、精确内核匹配表、加载器回退链、崩溃守卫与 KernelSU ioctl 分流 | R:code:module/lkm/src/nuke.c,code:src/platform/sys/nuke.rs | A:- | S:仅 aarch64 且按内核主次版本与 Android 标签精确匹配，模块成功后故意返回 -EAGAIN 并以 /proc/fs/ext4 节点消失为准，崩溃遗留 lkm_boot_guard 将阻止后续自动加载
 
 ===/<repository>/module/lkm/binaries/===
 list.txt[FV4T]: F:按 Android 内核目标记录 ext4 兼容 ko 文件的 SHA-256 值 | R:code:module/lkm/README.md | A:- | S:-
@@ -536,7 +532,7 @@ UPSTREAM_README.md[SB3T]: F:保留来自 Mountify 的 ext4 sysfs 兼容模块原
 nuke.c[IB6S]: F:为 ext4 staging 提供非 KernelSU 内核端兼容模块，检查目标文件系统并验证结果 | R:code:src/sys/nuke.rs,code:module/lkm/src/Makefile | A:nuke_entry | S:初始化有意返回非零以避免留下常驻模块，进程退出状态单独不能证明操作结果
 
 ===/<repository>/module/vfs/===
-README.md[SB6M]: F:说明 Hybrid Mount VFS 模块的来源、规则生命周期、兼容性、控制和构建 | R:code:module/vfs/src/PROVENANCE,code:src/vfs/backend.rs,code:module/vfs/setup.sh | A:- | S:对照本仓 hm1 和外部 NoMount 的线协议，不能把二者配置直接混用
+README.md[SB6M]: F:说明 Hybrid Mount VFS 内核模块来源、协议分叉、运行时控制、规则与 inode 生命周期、兼容性加载链、构建校验及打包策略 | R:code:module/vfs/src/PROVENANCE,code:src/mount/vfs/backend.rs,code:module/vfs/setup.sh,code:docs/VFS_CLI.md | A:- | S:仅用本仓 hm1 密钥环协议，不与 NoMount 互通且 setup.sh 拒绝已集成 NoMount 的内核树；导出句柄防护触发后模块常驻至重启，崩溃遗留的同构建 vfs_lkm_boot_guard 阻止自动加载
 setup.sh[OV5S]: F:在内核树的 fs 或 common/fs 下接入 Hybrid Mount 源码，生成含头文件特性探测的 Kbuild 规则并支持撤销 | R:code:module/vfs/src/Kconfig,code:module/vfs/src/Makefile,code:tests/shell/vfs_setup.sh,code:tests/shell/vfs_xattr_feature.sh | A:--cleanup,--help | S:两套实现用不同密钥类型却会接管相同 inode 操作，检测到 NoMount 即拒绝接入。内建构建根据 fs.h 中的实际签名启用 iterate
 
 ===/<repository>/module/vfs/binaries/===
@@ -561,33 +557,24 @@ main.rs[EG5T]: F:初始化日志与 panic 钩子，将实参交给命令分派�
 test_support.rs[TQ5S]: F:为测试构造挂载源、分配自动回收的唯一临时目录，并为 Linux 挂载测试建立递归私有命名空间 | R:code:src/mount/model/mod.rs,code:src/platform/sys/mount.rs | A:mount_source,mount_source_at,Fixture,require_mount_namespace | S:隔离失败默认触发测试失败，仅显式设置 HYBRID_MOUNT_UNPRIVILEGED_TESTS 时才返回跳过信号
 timing.rs[RO5S]: F:对开机各阶段记录低开销计时与显式完成或中止状态 | R:code:src/pipeline.rs | A:PhaseTimer | S:提前离开作用域记录中止；日志不携带路径或环境值
 
-===/<repository>/tools/notify/===
-Cargo.toml[FV5T]: F:声明独立通知工具二进制及其发布依赖，并锁定 Telegram 客户端兼容版本 | R:code:tools/notify/src/lib.rs,code:.github/workflows/notify-tool.yml | A:- | S:客户端升级须用原始 multipart 的 wire 测试确认 parse_mode
-
-===/<repository>/tools/notify/src/===
-lib.rs[IN6L]: F:查找构建 ZIP，按普通或 Wear 标注架构并分批发送 Telegram 附件 | R:code:tools/notify/src/main.rs,code:.github/workflows/notify-tool.yml | A:NotifyRequest,maybe_send_output_dir_notification | S:无凭据时跳过；单发和组发及长标题回退都保留包类型，组发按十件上限拆分
-main.rs[EV4T]: F:解析通知工具的产物目录、发布标签和话题参数并调用通知库 | R:code:tools/notify/src/lib.rs | A:hybrid-mount-notify | S:-
-
 ===/<repository>/webui/===
 .gitignore[FV2T]: F:从 Git 排除 WebUI 的依赖、构建目录、本地环境文件和 lint 缓存 | R:- | A:- | S:-
 .prettierignore[FQ3T]: F:让 Prettier 跳过 pnpm 自己写入的锁文件，保留包管理器生成格式 | R:- | A:- | S:-
 LICENSE[SG3M]: F:记录 WebUI 的 Apache 2.0 许可、版权及分发条款 | R:- | A:- | S:-
 eslint.config.js[FQ4T]: F:组合 TypeScript 与 Vue 的扁平检查规则，约束类型导入和未使用变量，为两种界面设置模板例外 | R:code:webui/package.json | A:默认导出 ESLint 配置数组 | S:原生组件 slot 例外仅适用于 MD3 目录
-index.html[EU4T]: F:声明 WebView 挂载节点和视口，并经 flavor 别名入口加载应用 | R:code:webui/src/entry.ts,code:webui/vite.config.ts | A:- | S:-
+index.html[EU4T]: F:声明 WebUI 根挂载节点与移动端视口，直接加载 /src/main.ts 统一入口脚本 | R:code:webui/src/main.ts | A:- | S:-
 package.json[FV5T]: F:声明普通与穿戴版前端依赖、Node 与 pnpm 要求及构建、静态检查和测试命令 | R:code:webui/vite.config.ts,code:.github/workflows/lints.yml | A:dev,build,lint,test,typecheck,test:wear | S:常规测试串行执行 Vitest 和 Vue 类型检查，穿戴端浏览器交互由独立脚本运行
 prettier.config.js[FQ3T]: F:统一 WebUI Prettier 的行宽、引号、分号、尾逗号和换行处理 | R:code:webui/package.json | A:- | S:-
 tsconfig.app.json[FV4T]: F:描述 Vue DOM 应用源码的严格类型检查、Vite 类型和增量缓存位置 | R:code:webui/tsconfig.json | A:- | S:-
 tsconfig.json[FV3T]: F:以项目引用组合浏览器应用和 Node 构建工具的 TypeScript 检查 | R:code:webui/tsconfig.app.json,code:webui/tsconfig.node.json | A:- | S:-
 tsconfig.node.json[FV3T]: F:以 ESNext 和 bundler 解析类型检查 Node 侧 Vite 配置，禁止产出 | R:code:webui/vite.config.ts | A:- | S:-
-vite.config.ts[FV6T]: F:按普通版或穿戴版解析前端入口别名、隔离产物目录并注入模块标识，在生成包时检查完整模块图 | R:code:xtask/src/main.rs,code:webui/src/entry.ts,code:webui/src/main.ts,code:webui/src/main-wear.ts | A:WEBUI_FLAVOR,MODULE_ID,@webui-entry | S:穿戴版拒绝 Miuix、MD3 布局及 @material/web，普通版拒绝穿戴布局及 @hanhanawa/wear-m3e-vue；未知形态直接报错
+vite.config.ts[FV6T]: F:配置统一前端 Vite 构建输出、注入模块标识并放行 Material Web 自定义元素 | R:code:xtask/src/main.rs,code:webui/src/vite-env.d.ts,code:webui/src/lib/constants.ts | A:MODULE_ID | S:未设置MODULE_ID时默认注入hybrid_mount；统一输出到../output/webui并放行md-*自定义元素，不再按普通/穿戴版隔离打包
 
 ===/<repository>/webui/src/===
-App.vue[AU5T]: F:按界面偏好延迟加载普通版的 Miuix 或 Material 3 根组件 | R:code:webui/src/lib/stores/uiStore.ts,code:webui/src/ui/md3/App.vue,code:webui/src/ui/miuix/App.vue | A:- | S:-
-entry.ts[EU5T]: F:通过构建期别名导入当前发行形态的前端入口 | R:code:webui/vite.config.ts | A:- | S:-
-main-wear.ts[EU6T]: F:启动手表端 Vue 应用，初始化界面偏好和语言，加载管理器配色并将 WearApp 挂载到页面 | R:code:webui/vite.config.ts,code:webui/src/lib/stores/uiStore.ts,code:webui/src/lib/managerColors.ts,code:webui/src/locales/index.ts,code:webui/src/ui/wear/App.vue | A:init,#app | S:必须等待界面状态初始化完成，配色样式表异步加载。Wear 构建会拒绝引入 MD3、MIUIX 或 Material Web 依赖
+App.vue[AU5T]: F:按运行环境与界面风格偏好异步加载穿戴版、Material 3 或 Miuix 根组件 | R:code:webui/src/lib/wearLayout.ts,code:webui/src/lib/stores/uiStore.ts,code:webui/src/ui/wear/App.vue,code:webui/src/ui/md3/App.vue,code:webui/src/ui/miuix/App.vue | A:- | S:在 setup 阶段按 isRunningInWearOS() 一次性优先分流穿戴版根组件，非手表环境再按 uiStore.uiStyle 切换 MD3 或 Miuix
 main.ts[EU6T]: F:初始化用户偏好、可选管理器配色与国际化并挂载普通版前端 | R:code:webui/src/App.vue,code:webui/src/lib/stores/uiStore.ts,code:webui/src/lib/managerColors.ts | A:init | S:-
 style.css[FU4T]: F:设置主题共用的字体、滚动和根布局基础 | R:code:webui/src/main.ts | A:- | S:页面间距由各主题负责，公共样式不叠加页面 padding
-vite-env.d.ts[FU4T]: F:声明模块标识环境变量、Miuix 模块和发行形态入口别名，供 TypeScript 检查使用 | R:code:webui/vite.config.ts | A:- | S:-
+vite-env.d.ts[FU4T]: F:声明 MODULE_ID 环境变量、miuix-vue 模块及 Window 上的 ksu 与 wearWebUi 宿主桥接类型 | R:code:webui/vite.config.ts,code:webui/src/ui/wear/host.ts,code:webui/src/lib/wearLayout.ts | A:- | S:-
 
 ===/<repository>/webui/src/components/===
 DynamicLogo.vue[DU3S]: F:渲染 SVG 品牌图形，按开发模式切换内部图案和动画样式 | R:- | A:- | S:-
@@ -608,7 +595,7 @@ shell.ts[CS4T]: F:为拼入双引号的 shell 参数转义特殊字符 | R:code:
 statusMounts.ts[DU6M]: F:把启动、挂载和扫描状态转成可翻译的错误行、原因、操作和分组统计 | R:code:webui/src/lib/types.ts,code:src/state.rs | A:collectStatusErrors,statusErrorDetails,statusErrorRows | S:-
 types.ts[CU6M]: F:定义 WebUI 配置、规则、设备诊断、快照、运行态和 AppAPI 类型 | R:code:webui/src/lib/api.ts,code:src/state.rs | A:AppConfig,Module,RunState,RuntimeStatus,AppAPI | S:-
 useRuntimeModule.ts[AU5T]: F:为不同主题共享热操作资格、错误和忙碌状态，并统一调用运行态 store | R:code:webui/src/lib/stores/runtimeStore.ts | A:useRuntimeModule | S:-
-wearLayout.ts[DU4T]: F:使用显式布局参数或有超时的设备探测选择穿戴布局 | R:code:webui/src/main.ts | A:useWearLayout | S:查询参数优先，设备探测失败回退到手机布局
+wearLayout.ts[DU4T]: F:通过管理器桥接同步判断当前 WebView 是否运行在本地 Wear OS 穿戴环境 | R:code:webui/src/App.vue | A:isRunningInWearOS | S:仅在 window.ksu.isRunningInWearOS() 严格返回布尔 true 时启用手表布局，其余真值、缺失接口或桥接异常均回退手机布局
 
 ===/<repository>/webui/src/lib/stores/===
 configStore.ts[PU5T]: F:持有 WebUI 配置及读取、保存和重置状态，统一暴露加载与写入入口 | R:code:webui/src/lib/api.ts,code:webui/src/lib/config.ts | A:configStore | S:-
@@ -636,10 +623,10 @@ zh-TW.json[FL3S]: F:提供繁体中文的状态、配置、模块和项目信息
 
 ===/<repository>/webui/src/ui/md3/===
 App.vue[AU4T]: F:汇聚 Material 3 的状态、配置、模块和信息页，将导航状态与本地化标题传给普通版布局 | R:code:webui/src/ui/md3/Md3Layout.vue,code:webui/src/lib/stores/uiStore.ts | A:- | S:-
-Md3Layout.vue[AU5S]: F:实现 Material 3 页面外壳、顶部及标签导航、提示与重启界面 | R:code:webui/src/ui/md3/App.vue,code:webui/src/lib/stores/uiStore.ts,code:webui/src/lib/useSwipePager.ts | A:- | S:-
+Md3Layout.vue[AU5S]: F:实现 Material 3 页面外壳、滑动分页、底部标签导航、重启确认对话框与全局 Toast 提示 | R:code:webui/src/ui/md3/App.vue,code:webui/src/lib/stores/uiStore.ts,code:webui/src/lib/stores/sysStore.ts,code:webui/src/ui/useSwipePager.ts | A:- | S:通过 Teleport 向 head 注入可选的 KernelSU insets.css 以避免纳入 Vite 必需样式，挂载时切换根元素 md3-active 类并接管全局 toast
 icons.ts[CU3T]: F:集中存放 Material 3 导航和操作按钮使用的 SVG 路径 | R:code:webui/src/ui/md3/Md3Layout.vue | A:ICONS | S:-
 material.ts[IU3T]: F:以副作用导入注册界面用到的 Material Web 自定义元素 | R:code:webui/src/ui/md3/Md3Layout.vue | A:- | S:-
-theme.css[FU5M]: F:组装 Material 3 主题样式及设备内边距，覆盖页面、控件和错误布局 | R:code:webui/src/ui/md3/Md3Layout.vue | A:- | S:-
+theme.css[FU5M]: F:引入 v420 基础样式表并在 .md3-active 作用域下覆盖页面、表单控件、规则卡片、贡献者列表、错误态与 Toast 响应式布局 | R:code:webui/src/ui/md3/Md3Layout.vue | A:- | S:-
 
 ===/<repository>/webui/src/ui/md3/components/===
 Md3BottomActions.vue[DU3T]: F:为 Material 3 页面底部操作提供带间隔的弹性栏容器 | R:code:webui/src/ui/md3/pages/config.vue | A:默认插槽 | S:-
@@ -686,7 +673,7 @@ useSwipePager.ts[DU6M]: F:将指针与触摸滑动转为页面进度、标签提
 ===/<repository>/webui/src/ui/wear/===
 App.vue[AU4T]: F:将穿戴版应用根节点交给独立的 Wear 布局渲染 | R:code:webui/src/ui/wear/WearLayout.vue | A:- | S:-
 WearLayout.vue[AU6M]: F:组装穿戴端四个主页和详情导航，适配宿主屏幕、旋钮、确认弹窗及弧形提示 | R:code:webui/src/ui/wear/host.ts,code:webui/src/ui/wear/navigation.ts,code:webui/src/ui/wear/pages/DetailScreen.vue | A:- | S:确认项保留在导航历史中但从页面栈过滤，返回待完成时禁止重复确认
-host.ts[IU5T]: F:读取并校验 Wear WebView 环境，响应宿主变化并提供旋钮目标重置 | R:code:webui/src/ui/wear/WearLayout.vue | A:useWearHost,wear-environment-change | S:桥接缺失按圆屏和单位缩放处理，已提供但版本或字段无效时抛错
+host.ts[IU5T]: F:读取并校验 Wear WebView 环境，响应宿主变化、管理 WebView 缩放开关并提供旋钮目标重置 | R:code:webui/src/ui/wear/WearLayout.vue,code:webui/src/vite-env.d.ts | A:useWearHost,wear-environment-change | S:桥接缺失、JSON解析失败或环境字段无效均静默回退默认圆屏单位缩放不抛错；挂载时关闭WebView缩放并在卸载时恢复
 icons.ts[CU3T]: F:集中提供穿戴管理页面的矢量路径和由字典键派生的图标名类型 | R:code:webui/src/ui/wear/components/ManagerIcon.vue | A:managerIcons,ManagerIconName | S:-
 navigation.ts[AU6S]: F:定义穿戴页面路由和模式标签，通过 Vue 注入共享浏览器历史、页面参数及返回状态 | R:code:webui/src/ui/wear/WearLayout.vue,code:webui/src/ui/wear/pages/DetailScreen.vue | A:WearScreen,ModuleSearch,provideWearNavigation,useWearNavigation | S:历史记录仅保存会话与条目标识等可序列化数据，草稿与回调保留在内存映射。等待返回期间阻止重复导航
 searchHistory.ts[PD3T]: F:以本地存储和响应式列表维护穿戴端已安装模块的最近十条搜索词，支持去重置顶和逐项删除 | R:code:webui/src/ui/wear/pages/SearchPage.vue | A:searchHistory.queries,searchHistory.record,searchHistory.remove | S:读取异常回退空列表，写入成功后才更新内存；新增词由调用方去空白
@@ -696,7 +683,7 @@ wear.css[FU4L]: F:基于穿戴组件主题变量适配圆屏和方屏，定义�
 Cargo.toml[FV4T]: F:声明 xtask 的包、工作区 lint 和模块构建分发依赖 | R:code:Cargo.toml,code:xtask/src/main.rs | A:- | S:-
 
 ===/<repository>/xtask/src/===
-main.rs[XV8L]: F:校验 VFS 预编译模块，编排普通版和穿戴版前端构建、Android 交叉编译、独立暂存与 ZIP 打包，生成版本及更新元数据并调用通知助手 | R:code:xtask/src/vfs_package.rs,code:xtask/src/zip_ext.rs,code:webui/vite.config.ts,code:.github/workflows/release.yml | A:build,release-version,update-json,notify | S:两版共用模块 ID，穿戴版仅含 arm64、armv7、x86_64 并独立更新；riscv64 需 NDK r27 以上和 nightly 源码构建标准库。暂存重建前端与用户态二进制，仅从两处内核源码树清理 Kbuild 产物。正式版版本码高于同版预发布
+main.rs[XV8L]: F:校验 VFS 预编译模块，按目标架构或全架构编排统一 WebUI 构建、Android 交叉编译、模块暂存与 ZIP 打包，并生成版本元数据与 update.json | R:code:xtask/src/vfs_package.rs,code:xtask/src/zip_ext.rs,code:src/mount/vfs/lkm_packages.rs,code:webui/vite.config.ts,code:.github/workflows/release.yml | A:build,release-version,update-json | S:所有单架构与 universal 包共用模块 ID 与 update.json，仅通过 packageTarget 区分；非 arm64/universal 目标会剔除 vfs 与 lkm 预编译 binaries 但保留 src；riscv64 不走 cargo-ndk，需 ANDROID_NDK_HOME r27+ API 35 与 nightly -Z build-std；暂存会重建 webroot/binaries 并清理两处内核源码树 Kbuild 产物；versionCode 拒绝 build 元数据且仅支持 alpha/beta/rc.1-99，正式版高于同版预发布
 vfs_package.rs[XV6T]: F:在打包前核对 VFS 模块的源摘要、产物摘要与加载候选矩阵 | R:code:src/vfs/lkm_packages.rs,code:module/vfs/binaries/sources.txt,code:module/vfs/binaries/list.txt | A:verify | S:拒绝额外、缺失、重复或摘要不匹配的产物
 zip_ext.rs[XV5S]: F:递归生成模块 ZIP，在路径层选择压缩和文件选项并按名称排序 | R:code:xtask/src/main.rs | A:zip_create_from_directory_with_options | S:-
 
