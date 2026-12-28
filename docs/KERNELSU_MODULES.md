@@ -26,7 +26,8 @@ builds all four Android binaries, and verifies the prebuilt VFS source digests.
 The official `KernelSU-Modules/tools/actions/module-release` action checks the
 universal ZIP against `module.yaml` in dry-run mode. The precheck pattern
 `*ount-*-*.zip` matches the validator's normalized filename and the
-universal asset in previous releases. The workflow checks the names and SHA-256
+legacy universal asset. The workflow passes only the verified universal ZIP to
+the precheck because this pattern also matches architecture splits. The workflow checks the names and SHA-256
 digests of all five uploaded assets before publishing the draft, then verifies
 `immutable: true`.
 
@@ -37,10 +38,10 @@ Use `-t` or `--target` to select `arm64`, `armv7`, `x86-64` (also `x86_64`) or
 `riscv64`. Only arm64 and universal packages include the prebuilt kernel modules.
 The filenames in `output/` use `x86_64` for x86 and follow these patterns.
 
-- `Hybrid-Mount_Normal-{version}-{commit_count}-{arch}.zip`
+- `Hybrid-Mount-{version}-{commit_count}-{arch}.zip`
 - `Hybrid-Mount-{version}-{commit_count}-universal.zip`
 
-The catalog pattern `Hybrid-Mount-*.zip` selects the universal package. Manager
+The catalog pattern `Hybrid-Mount-*-universal.zip` selects the universal package. Manager
 updates follow `update.json` to that ZIP, including after a single-architecture
 install. Every ZIP includes the same `webroot/index.html`. The WebUI loads the
 watch layout when BakaSU reports `isRunningInWearOS() === true`. Remote phone

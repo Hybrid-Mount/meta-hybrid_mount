@@ -601,14 +601,8 @@ fn stage_module(root: &Path, target: Target, profile: &str) -> Result<PathBuf> {
 }
 
 fn zip_name(version: &str, commit_count: &str, target: Target) -> String {
-    // Reserve the historical Hybrid-Mount- prefix for the catalog and its version checks.
-    let suffix = if target == Target::Universal {
-        ""
-    } else {
-        "_Normal"
-    };
     format!(
-        "Hybrid-Mount{suffix}-{version}-{commit_count}-{}.zip",
+        "Hybrid-Mount-{version}-{commit_count}-{}.zip",
         target.suffix()
     )
 }
@@ -699,7 +693,7 @@ mod tests {
         );
         assert_eq!(
             zip_name("6.2.6", "2000", Target::X86_64),
-            "Hybrid-Mount_Normal-6.2.6-2000-x86_64.zip"
+            "Hybrid-Mount-6.2.6-2000-x86_64.zip"
         );
     }
 

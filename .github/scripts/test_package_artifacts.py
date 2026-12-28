@@ -26,9 +26,8 @@ class PackageArtifactsTests(unittest.TestCase):
     def package(self, target="universal", *, archs=None, version="6.2.6", revision=2000,
                 update="update.json", webui=True):
         split = target and target != "universal"
-        suffix = "_Normal" if split else ""
         ending = f"-{target}" if target else ""
-        path = self.root / f"Hybrid-Mount{suffix}-{version}-{revision}{ending}.zip"
+        path = self.root / f"Hybrid-Mount-{version}-{revision}{ending}.zip"
         if archs is None:
             archs = (target,) if split else ARCHS
         prop = (
@@ -118,15 +117,19 @@ class PackageArtifactsTests(unittest.TestCase):
         workflow = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
         catalog = next(line.split(":", 1)[1].strip() for line in manifest.splitlines() if "assetPattern:" in line)
         precheck, = [line.split(":", 1)[1].strip().strip('"') for line in workflow.splitlines() if "asset-pattern:" in line]
-        for pattern in (catalog, precheck):
-            # The pinned upstream matcher supports '*' and '?' only, no character classes.
+        def matches(pattern, name):
+            # The pinned upstream matcher supports '*' and '?' only.
             regex = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in pattern)
-            self.assertIsNotNone(re.fullmatch(regex, self.package(target=None).name))
-            self.assertIsNotNone(re.fullmatch(regex, self.package().name))
-            self.assertIsNone(re.fullmatch(regex, self.package("arm64").name))
-            self.assertIsNone(re.fullmatch(regex, "Hybrid-Mount_Wear-6.2.6-2000.zip"))
-            if pattern == precheck:
-                self.assertIsNotNone(re.fullmatch(regex, "hybrid_mount-602006999-6.2.6.zip"))
+            return re.fullmatch(regex, name) is not None
+
+        universal = self.package().name
+        splits = [self.package(target).name for target in ARCHS]
+        self.assertEqual([name for name in [*splits, universal] if matches(catalog, name)], [universal])
+        self.assertIn("zip: ${{ steps.paths.outputs.universal_path }}", workflow)
+        for name in (self.package(target=None).name, universal, "hybrid_mount-602006999-6.2.6.zip"):
+            self.assertTrue(matches(precheck, name))
+        for pattern in (catalog, precheck):
+            self.assertFalse(matches(pattern, "Hybrid-Mount_Wear-6.2.6-2000.zip"))
 
 
 if __name__ == "__main__":

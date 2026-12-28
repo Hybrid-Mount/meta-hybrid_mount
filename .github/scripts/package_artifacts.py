@@ -33,12 +33,11 @@ def inspect_package(path, *, allow_legacy):
         if target not in (*ARCHS, "universal"):
             raise ValueError(f"unsupported package target: {path.name}")
 
-        suffix = "" if target == "universal" else "_Normal"
         version = prop.get("version")
         if not version or not prop.get("versionCode", "").isdecimal():
             raise ValueError(f"invalid package version: {path.name}")
         ending = "" if legacy else f"-{target}"
-        match = re.fullmatch(rf"Hybrid-Mount{suffix}-{re.escape(version)}-([0-9]+){ending}\.zip", path.name)
+        match = re.fullmatch(rf"Hybrid-Mount-{re.escape(version)}-([0-9]+){ending}\.zip", path.name)
         if prop.get("id") != "hybrid_mount" or not match:
             raise ValueError(f"package identity mismatch: {path.name}")
         if prop.get("updateJson") != UPDATE_URL:

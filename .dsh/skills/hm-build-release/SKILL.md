@@ -68,7 +68,7 @@ cargo xtask update-json <version> <version_code> <universal_zip_url>
 4. 将 5 个 ZIP 上传到同一份草稿，`.github/scripts/release-assets.cjs` 核对每个附件的文件名和 SHA256 后发布并检查 immutable。
 5. 同步 `update.json`、版本与 changelog 到 dev 后发送 Telegram 通知。
 
-架构分包使用 `Hybrid-Mount_Normal-` 前缀，确保目录匹配规则 `Hybrid-Mount-*.zip` 只选中通用包。
+架构分包和通用包共用 `Hybrid-Mount-` 前缀，目录用 `Hybrid-Mount-*-universal.zip` 只匹配通用包。
 
 分支模型：`main` 稳定，`dev` 开发，PR 目标为 `dev`。
 
